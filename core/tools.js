@@ -10,12 +10,12 @@
 //                      directions: 8, frames: 10, size: 128, camera: "iso",
 //                      pixel: { size: 48, colors: 16, outline: true } })
 //     Renders an animated model into a sprite sheet (one row per direction, one column per frame,
-//     transparent background) plus a Phaser JSON atlas: sprites/hero-run.png and .json. Frames are
+//     transparent background) plus a sprite atlas: sprites/hero-run.png and .json. Frames are
 //     named <clip>_<direction>_<frame>; direction 0 faces the camera, the rest go round clockwise.
 //
 //   await tools.gifSheet({ src: "/art/raw/hero-walk.gif", out: "sprites/hero-walk", clip: "walk",
 //                          size: 192 })
-//     Turns an animated GIF into a sprite sheet with real transparency plus a Phaser JSON atlas:
+//     Turns an animated GIF into a sprite sheet with real transparency plus a sprite atlas:
 //     sprites/hero-walk.png and .json. The flat background is keyed out as in cutout: key "auto"
 //     reads it from the first frame's border and leaves a GIF that is already transparent as it
 //     is, "none" keeps it, "#rrggbb" names it. Every frame keeps one crop, the box of the whole
@@ -520,7 +520,7 @@ export function frameDuration(microseconds) {
 
 /**
  * The sheet of `durations.length` frames of one size, in a grid in reading order as near square as
- * it goes, and its Phaser JSON atlas in tools.bake's form with one direction. Each frame carries
+ * it goes, and its sprite atlas in tools.bake's form with one direction. Each frame carries
  * its duration in milliseconds; `meta.duration` is the whole loop in seconds, as bake's.
  */
 export function sheetAtlas({ clip, image, durations, cellWidth, cellHeight }) {

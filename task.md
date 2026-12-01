@@ -17,7 +17,7 @@ MRAID release builds must fail when it is missing.
 
 ## Checklist
 
-- [ ] **T1.1 — Remove Phaser runtime and dependency**
+- [x] **T1.1 — Remove Phaser runtime and dependency**
   - Remove `phaser` from `package.json` and `package-lock.json` (`npm uninstall phaser`).
   - Delete `core/phaser/runtime.js` and `core/phaser/data-images.js` (and the `core/phaser/` folder).
   - Remove the Phaser comment from `index.html` (line ~79) and any dead references.
