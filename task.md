@@ -43,7 +43,7 @@ MRAID release builds must fail when it is missing.
     the project root; `npm run build` succeeds; no runtime code references `public/models/coupe.glb`.
   - Commit: `chore(assets): move source model out of public`
 
-- [ ] **T1.4 — Add Stage 1 verification record**
+- [x] **T1.4 — Add Stage 1 verification record**
   - Write `docs/stage-1-verification.md` with:
     - `npm ls --depth=0` output (no Phaser / Colyseus),
     - `grep` result for Phaser,
