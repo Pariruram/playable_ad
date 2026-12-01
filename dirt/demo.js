@@ -22,7 +22,7 @@ async function start(){
  const garage=makeGarage(scene);
  const {car,body,install,onMount,restore,roll}=await createHero(scene);
  const paint=makeDirtTextures(),dirt=createSurfaceDirt({renderer:r,mesh:body,uvChannel:'uv1',atlasPad:1.4,allowSubtexel:true,...paint});
- const wash=createViewWash(r,body,car,dirt),fx=createWashFx(scene,camera);
+ const wash=createViewWash(r,body,car,dirt),fx=createWashFx(scene,camera,{jet:get('jet'),water:get('water'),spray:get('spray'),core:get('core'),flow:get('flow'),sparks:get('sparks'),shine:get('shine')});
  const target=new T.Vector3(0,.86,0),look=new T.Vector3().copy(target),startArm=new T.Vector3(4.3,4,-5.8).sub(target).normalize(),up=new T.Vector3(0,1,0);
  const tracker=get('tracker'),turn=get('turn'),meter=createWashMeter(tracker);
  const idleStart=performance.now();

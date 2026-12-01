@@ -18,12 +18,14 @@ interface Drop {
   scale: number;
 }
 
-function requireElement<T extends Element>(id: string): T {
-  const element = document.getElementById(id);
-  if (!element) {
-    throw new Error(`Missing #${id}`);
-  }
-  return element as unknown as T;
+export interface WashFxElements {
+  jet: SVGElement;
+  water: SVGElement;
+  spray: SVGElement;
+  core: SVGElement;
+  flow: SVGElement;
+  sparks: HTMLElement;
+  shine: HTMLElement;
 }
 
 export interface WashFxState extends WasherState {
@@ -44,15 +46,9 @@ export interface WashFx {
   state(): WashFxState;
 }
 
-export function createWashFx(scene: Scene, camera: Camera): WashFx {
+export function createWashFx(scene: Scene, camera: Camera, elements: WashFxElements): WashFx {
   const washer = createWasher(scene.environment);
-  const jet = requireElement<SVGElement>("jet");
-  const water = requireElement<SVGElement>("water");
-  const spray = requireElement<SVGElement>("spray");
-  const core = requireElement<SVGElement>("core");
-  const flow = requireElement<SVGElement>("flow");
-  const sparkHost = requireElement<HTMLElement>("sparks");
-  const shine = requireElement<HTMLElement>("shine");
+  const { jet, water, spray, core, flow, sparks: sparkHost, shine } = elements;
 
   const count = 84;
   const drops: Drop[] = Array.from({ length: count }, () => ({

@@ -1,16 +1,11 @@
 <!doctype html>
-<!-- Set lang to the game's language and <title> to its name: the panel's tab shows it. Both are
-     also page.title and page.loading in text/<lang>.json, which fill them in other languages. -->
 <html lang="ru">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="ad.orientation" content="portrait,landscape" />
     <meta name="game-aspect" content="9:16" />
     <title>Ремонт и тюнинг тачки</title>
-    <!-- The runtime's rules: keep this block. #loading covers the page until the first frame is
-         drawn with the models the start waits for in place. What is inside it appears only after
-         0.3 s, so a quick load shows just its background. The runtime sets --progress on
-         #loading, from 0 to 1, as the models load. -->
     <style>
       html,
       body {
@@ -25,57 +20,53 @@
         height: 100%;
         touch-action: none;
       }
-      /* The game's own screens and HUD. Clicks pass through to the game except on .hit elements. */
-      #ui {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-        user-select: none;
-      }
-      #ui .hit {
-        pointer-events: auto;
-      }
-      #loading {
-        position: fixed;
-        inset: 0;
-        z-index: 1;
-        background: #101318;
-      }
-      #loading:not(.shown) > * {
-        visibility: hidden !important;
-      }
-    </style>
-    <!-- The loading screen's look: replace it, and what is inside #loading, with this game's own. -->
-    <style>
-      #loading {
-        display: grid;
-        place-items: center;
-        background: radial-gradient(ellipse at center,#174250,#101624 58%,#070d15);
-      }
-      #loading > div { text-align:center; }
-      #loading > div::before { content:'//'; display:block; font:italic 1000 58px system-ui; color:#ff932d; }
-      #loading p {
-        margin: 0 0 12px;
-        font: 800 14px system-ui,sans-serif;
-        letter-spacing: .12em;
-        color: #e4f5ff;
-      }
-      #loading .bar {
-        width: 160px;
-        height: 3px;
-        background: linear-gradient(#64e2f8, #64e2f8) left / calc(var(--progress, 0) * 100%) 100%
-          no-repeat #2c3036;
-      }
     </style>
   </head>
   <body>
-    <div id="ui"></div>
+    <main id="ui">
+      <div
+        id="tracker"
+        class="tracker"
+        role="progressbar"
+        aria-label="Кузов очищен"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow="0"
+        hidden
+      ></div>
+      <button type="button" id="turn" class="turn" aria-label="Повернуть" hidden>
+        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 16a21 21 0 1 1-5 26M17 7v12h12"></path>
+        </svg>
+      </button>
+      <button type="button" id="mute" class="mute" aria-label="Выключить звук" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path d="M4 9h4l5-4v14l-5-4H4z"></path>
+          <path class="mute-on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+        </svg>
+      </button>
+      <svg id="jet" class="jet" aria-hidden="true" hidden>
+        <defs>
+          <linearGradient id="water" gradientUnits="userSpaceOnUse">
+            <stop stop-color="#efffff"></stop>
+            <stop offset=".45" stop-color="#7adbff"></stop>
+            <stop offset="1" stop-color="#edfeff" stop-opacity=".35"></stop>
+          </linearGradient>
+        </defs>
+        <path id="spray" class="stream" fill="url(#water)" opacity=".68"></path>
+        <path id="core" class="stream" stroke="url(#water)" stroke-width="3" fill="none"></path>
+        <path id="flow" class="stream moving" stroke="#e7ffff" stroke-width="2.3" stroke-linecap="round" opacity=".85" fill="none"></path>
+      </svg>
+      <div id="shine" class="shine" hidden></div>
+      <div id="sparks" aria-hidden="true"></div>
+      <p id="error" hidden></p>
+    </main>
     <div id="loading">
       <div>
-        <p data-text="page.loading">Открываем гараж</p>
+        <p>Открываем гараж</p>
         <div class="bar"></div>
       </div>
     </div>
-    <script type="module" src="/core/three/runtime.js"></script>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

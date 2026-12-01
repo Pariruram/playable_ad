@@ -65,7 +65,7 @@ wash gesture, 50% turn, tune stages, launch, CTA; only structure and types chang
   - Acceptance: `npm run typecheck`; all UI strings come from content; `dirt` reference still runs.
   - Commit: `refactor(ui): move tune finale audio and hud`
 
-- [ ] **T2.6 — Wire FSM + app; switch root entry to the new playable**
+- [x] **T2.6 — Wire FSM + app; switch root entry to the new playable**
   - `src/stages/types.ts`, FSM reducer, guards, event names.
   - `src/app.ts` composition: renderer, camera, car, garage, wash, tune, finale, audio, UI.
   - New root `index.html` from `dirt/index.html`: `ad.orientation`, loader, `#ui`, `main`, inline SVG jet, module entry `/src/main.ts`.

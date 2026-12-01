@@ -1,25 +1,78 @@
-import { Color, DirectionalLight, HemisphereLight, PerspectiveCamera, Scene } from "three";
-import { CAMERA } from "./config";
+import {
+  Color,
+  DirectionalLight,
+  HemisphereLight,
+  MathUtils,
+  PerspectiveCamera,
+  PMREMGenerator,
+  Raycaster,
+  Scene,
+  Vector2,
+  Vector3,
+} from "three";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { AD, CAMERA, TIMING } from "./config";
+import { createAudio } from "./audio/audio";
 import { createCameraRig } from "./core/camera-rig";
+import { createFlow } from "./core/fsm";
 import { createLoop } from "./core/loop";
 import { createRenderer } from "./core/renderer";
+import { createHero } from "./entities/car";
+import { makeGarage } from "./entities/garage";
+import { createFinale } from "./stages/finale/finale";
+import { createTunePanel } from "./stages/tune/tune-panel";
+import { createWashFx } from "./stages/wash/wash-fx";
+import { createSurfaceDirt, makeDirtTextures } from "./stages/wash/surface-dirt";
+import { createViewWash } from "./stages/wash/view-wash";
+import { createHud } from "./ui/hud";
+import { createWashMeter } from "./ui/wash-meter";
 
 export interface App {
+  readonly ready: Promise<void>;
   start(): void;
-  stop(): void;
   dispose(): void;
 }
 
-export function createApp(): App {
+const ENOUGH = 0.9;
+const RADIUS = 0.57;
+const HARDNESS = 0.69;
+const smooth = (value: number) => {
+  const t = MathUtils.clamp(value, 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+interface Intro {
+  angle: number;
+  zoom: number;
+  at: number;
+}
+
+interface TunePose {
+  from: number;
+  to: number;
+  delta: number;
+  zoom: number;
+  look: Vector3;
+  target: { angle: number; zoom: number; y: number; forward: number };
+  start: number;
+}
+
+export async function createApp(): Promise<App> {
   const rendererHandle = createRenderer();
   const renderer = rendererHandle.renderer;
   document.body.prepend(renderer.domElement);
+  const canvas = renderer.domElement;
 
   const scene = new Scene();
   scene.background = new Color("#263747");
 
-  const camera = new PerspectiveCamera(CAMERA.fov, 1, CAMERA.near, CAMERA.far);
-  const rig = createCameraRig(camera);
+  const pmrem = new PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const environment = pmrem.fromScene(room, 0.04);
+  room.dispose();
+  pmrem.dispose();
+  scene.environment = environment.texture;
+  scene.environmentIntensity = 0.78;
 
   const hemi = new HemisphereLight("#daefff", "#283442", 1.35);
   const key = new DirectionalLight("#ffdaab", 3);
@@ -28,31 +81,500 @@ export function createApp(): App {
   rim.position.set(4, 2, 4);
   scene.add(hemi, key, rim);
 
+  const camera = new PerspectiveCamera(CAMERA.fov, 1, CAMERA.near, CAMERA.far);
+  const rig = createCameraRig(camera);
+  const look = new Vector3(...CAMERA.target);
+  const startArm = new Vector3(...CAMERA.startArm).normalize();
+  const azimuth = Math.atan2(startArm.x, -startArm.z);
+  let angle = 0;
+  let zoom = 1;
+
+  const garage = makeGarage(scene);
+  const hero = await createHero(scene);
+  const dirtTextures = makeDirtTextures();
+  const dirt = createSurfaceDirt({
+    renderer,
+    mesh: hero.body,
+    uvChannel: "uv1",
+    atlasPad: 1.4,
+    allowSubtexel: true,
+    ...dirtTextures,
+  });
+  const wash = createViewWash(renderer, hero.body, hero.car, dirt);
+  const audio = createAudio();
+
+  const uiRoot = document.getElementById("ui");
+  if (!uiRoot) {
+    throw new Error("Missing #ui");
+  }
+  const hud = createHud(uiRoot);
+  const fx = createWashFx(scene, camera, hud);
+  const meter = createWashMeter(hud.tracker);
+  const flow = createFlow();
+
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+  let idleStart = performance.now();
+  let intro: Intro | null = null;
+  let firstTap: [number, number] | null = null;
+  let turnAt = 0;
+  let cleanAt = 0;
+  let baseline = 0;
+  let display = 0;
+  let lastRead = 0;
+  let needsRead = false;
+  let edited = false;
+  let lastScore = 0;
+  let side = 0;
+  let restored = false;
+  let tunePose: TunePose | null = null;
+  let active: number | null = null;
+  let prevScreen: [number, number] | null = null;
+  let prevHit: Vector3 | null = null;
+  let impact: Vector3 | null = null;
+  let queue: Vector3[] = [];
+
+  const raycaster = new Raycaster();
+  const pointer = new Vector2();
+  let readyResolve: (() => void) | undefined;
+  const ready = new Promise<void>((resolve) => {
+    readyResolve = resolve;
+  });
+  let firstFrame = true;
+
+  function view(): void {
+    rig.view({ angle, zoom, look });
+  }
+
+  function setProgress(value: number): void {
+    display = value;
+    meter.set(value, !reduced.matches);
+  }
+
+  function canWash(): boolean {
+    return flow.isWashing();
+  }
+
+  function activate(): void {
+    if (flow.state !== "idle") {
+      return;
+    }
+    intro = { angle, zoom, at: performance.now() };
+    flow.dispatch("start");
+    hud.setTrackerVisible(true);
+    if (!reduced.matches) {
+      hud.tracker.animate(
+        [
+          { opacity: 0, scale: 0.84 },
+          { opacity: 1, scale: 1.035, offset: 0.7 },
+          { opacity: 1, scale: 1 },
+        ],
+        { duration: 385, easing: "ease-out" },
+      );
+    }
+  }
+
+  function rayHit(x: number, y: number): Vector3 | null {
+    const bounds = canvas.getBoundingClientRect();
+    pointer.set(((x - bounds.left) / bounds.width) * 2 - 1, 1 - ((y - bounds.top) / bounds.height) * 2);
+    raycaster.setFromCamera(pointer, camera);
+    return raycaster.intersectObject(hero.body, false)[0]?.point ?? null;
+  }
+
+  function stage(x: number, y: number): void {
+    const hit = rayHit(x, y);
+    if (!hit) {
+      prevHit = impact = null;
+      return;
+    }
+    impact = hit;
+    const local = hero.body.worldToLocal(hit.clone());
+    if (prevHit) {
+      const distance = prevHit.distanceTo(local);
+      if (distance < RADIUS * 1.4) {
+        const count = Math.max(1, Math.ceil(distance / (RADIUS * 0.23)));
+        for (let index = 1; index < count; index++) {
+          queue.push(prevHit.clone().lerp(local, index / count));
+        }
+      }
+    }
+    queue.push(local);
+    prevHit = local;
+  }
+
+  function push(event: PointerEvent): void {
+    const x = event.clientX;
+    const y = event.clientY;
+    if (flow.state === "intro") {
+      prevScreen = [x, y];
+      return;
+    }
+    if (prevScreen) {
+      const dx = x - prevScreen[0];
+      const dy = y - prevScreen[1];
+      const count = Math.min(64, Math.max(1, Math.ceil(Math.hypot(dx, dy) / 7)));
+      for (let index = 1; index <= count; index++) {
+        stage(prevScreen[0] + (dx * index) / count, prevScreen[1] + (dy * index) / count);
+      }
+    } else {
+      stage(x, y);
+    }
+    prevScreen = [x, y];
+  }
+
+  function finishStroke(): void {
+    active = prevScreen = prevHit = impact = null;
+    needsRead = true;
+    audio.hose(false);
+  }
+
+  function readScore(): number {
+    if (!canWash()) {
+      return lastScore;
+    }
+    lastScore = wash.measure(camera);
+    if (lastScore >= ENOUGH) {
+      finishStroke();
+      queue = [];
+      wash.sweep(camera);
+      if (side === 0) {
+        flow.dispatch("half");
+        setProgress(50);
+        hud.setTurnVisible(true);
+        audio.snd("ui_confirm", 0.48);
+      } else {
+        flow.dispatch("washDone");
+        cleanAt = performance.now();
+        dirt.finish();
+        setProgress(100);
+        fx.celebration();
+        audio.snd("sparkle", 0.66);
+      }
+    } else {
+      const relative = Math.max(0, lastScore - baseline) / Math.max(0.001, ENOUGH - baseline);
+      setProgress(Math.max(display, 50 * side + Math.min(49, Math.floor(relative * 50))));
+    }
+    return lastScore;
+  }
+
+  const onPointerDown = (event: PointerEvent) => {
+    if ((!canWash() && flow.state !== "idle" && flow.state !== "intro") || active !== null || event.button !== 0) {
+      return;
+    }
+    activate();
+    firstTap = null;
+    active = event.pointerId;
+    prevScreen = prevHit = impact = null;
+    try {
+      canvas.setPointerCapture(active);
+    } catch {
+      // Synthetic pointers (QA) are not captured by the browser.
+    }
+    push(event);
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (event.pointerId !== active) {
+      return;
+    }
+    if (event.pointerType === "mouse" && !(event.buttons & 1)) {
+      finishStroke();
+      return;
+    }
+    const samples = event.getCoalescedEvents?.() ?? [];
+    if (samples.length) {
+      for (const sample of samples) {
+        push(sample);
+      }
+    }
+    if (!prevScreen || prevScreen[0] !== event.clientX || prevScreen[1] !== event.clientY) {
+      push(event);
+    }
+  };
+  const onPointerUp = (event: PointerEvent) => {
+    if (event.pointerId !== active) {
+      return;
+    }
+    if (event.type === "pointerup") {
+      if (flow.state === "intro") {
+        firstTap = [event.clientX, event.clientY];
+      } else if (prevScreen && (prevScreen[0] !== event.clientX || prevScreen[1] !== event.clientY)) {
+        push(event);
+      }
+    } else {
+      firstTap = null;
+    }
+    finishStroke();
+  };
+  const onBlur = () => {
+    if (active !== null) {
+      finishStroke();
+    }
+  };
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (flow.state === "idle" && !event.repeat && (event.code === "Space" || event.code === "Enter")) {
+      event.preventDefault();
+      activate();
+    }
+  };
+  const unlock = () => audio.unlock();
+
+  canvas.addEventListener("pointerdown", onPointerDown);
+  window.addEventListener("pointermove", onPointerMove);
+  window.addEventListener("pointerup", onPointerUp);
+  window.addEventListener("pointercancel", onPointerUp);
+  window.addEventListener("blur", onBlur);
+  window.addEventListener("keydown", onKeyDown);
+  window.addEventListener("pointerdown", unlock, { passive: true, capture: true });
+  window.addEventListener("keydown", unlock);
+
+  const offTurn = hud.onTurn(() => {
+    if (flow.state !== "turn") {
+      return;
+    }
+    hud.setTurnVisible(false);
+    flow.dispatch("turn");
+    turnAt = performance.now();
+    audio.snd("whoosh", 0.52, 0.88);
+  });
+  const offMute = hud.onMute((muted) => audio.setMuted(muted));
+
+  const finale = createFinale({
+    scene,
+    camera,
+    car: hero.car,
+    roll: hero.roll,
+    garage,
+    key,
+    rim,
+    hemi,
+    audio,
+    host: hud.root,
+    onEnd() {
+      flow.dispatch("launchDone");
+    },
+    onCta() {
+      if (AD.network === "preview" && AD.ctaUrl !== "#") {
+        window.open(AD.ctaUrl, "_blank", "noopener,noreferrer");
+      }
+    },
+  });
+
+  const tune = createTunePanel(hud.root, {
+    install: (stage, variant) => hero.install(stage, variant),
+    onStage(stage) {
+      const pose = [
+        { angle: azimuth - 0.23, zoom: 0.84, y: 0.64, forward: -0.48 },
+        { angle: azimuth + Math.PI / 2, zoom: 1.015, y: 0.8, forward: 0 },
+        { angle: Math.PI, zoom: 1, y: 0.86, forward: 0 },
+      ][stage];
+      tunePose = {
+        from: angle,
+        to: pose.angle,
+        delta: MathUtils.euclideanModulo(pose.angle - angle + Math.PI, Math.PI * 2) - Math.PI,
+        zoom,
+        look: look.clone(),
+        target: pose,
+        start: performance.now(),
+      };
+    },
+    onMount(stage) {
+      hero.onMount(stage);
+      audio.hose(false);
+      audio.snd("drop_place", 0.62, 0.95 + stage * 0.038);
+    },
+    onChoose() {
+      audio.snd("ui_click", 0.44);
+    },
+    onFinished() {
+      flow.dispatch("tuneDone");
+      finale.start(performance.now(), look);
+    },
+  });
+
   const resize = () => {
     rendererHandle.resize();
     rig.setViewport(
       document.documentElement.clientWidth || globalThis.innerWidth,
       document.documentElement.clientHeight || globalThis.innerHeight,
     );
+    if (flow.state !== "launch" && flow.state !== "cta") {
+      view();
+    }
+    if (flow.state === "front" || flow.state === "back") {
+      needsRead = true;
+    }
   };
   resize();
-  globalThis.addEventListener("resize", resize, false);
+  globalThis.addEventListener("resize", resize);
 
-  const loop = createLoop({
-    onFrame(dt) {
-      rig.update(dt);
-      renderer.render(scene, camera);
-    },
-  });
+  function frame(time: number): void {
+    const state = flow.state;
+    if (state === "idle" && !reduced.matches) {
+      const elapsed = (time - idleStart) / 1000;
+      angle = 0.51 * Math.sin(elapsed * 0.67);
+      zoom = 1 + 0.071 * Math.sin(elapsed * 0.67) ** 2;
+      view();
+    }
+    if (state === "intro" && intro) {
+      const progress = MathUtils.clamp(
+        (time - intro.at) / (reduced.matches ? 1 : TIMING.intro),
+        0,
+        1,
+      );
+      const eased = smooth(progress);
+      angle = intro.angle * (1 - eased);
+      zoom = MathUtils.lerp(intro.zoom, 1, eased);
+      view();
+      if (progress === 1) {
+        flow.dispatch("introDone");
+        const first = active !== null ? prevScreen : firstTap;
+        firstTap = null;
+        prevHit = null;
+        if (first) {
+          stage(first[0], first[1]);
+          if (active === null) {
+            impact = null;
+          }
+        }
+        needsRead = true;
+        intro = null;
+      }
+    }
+    if (state === "turning") {
+      const progress = MathUtils.clamp(
+        (time - turnAt) / (reduced.matches ? 460 : TIMING.turn),
+        0,
+        1,
+      );
+      const eased = smooth(progress);
+      angle = Math.PI * eased;
+      const pull = progress < 0.78 ? 0.255 * Math.pow(Math.sin((Math.PI * progress) / 0.78), 1.24) : 0;
+      const bumpProgress = MathUtils.clamp((progress - 0.75) / 0.25, 0, 1);
+      const bump =
+        reduced.matches || progress === 1
+          ? 0
+          : -0.088 * Math.sin(bumpProgress * Math.PI * 2.15) * (1 - bumpProgress) * (1 - bumpProgress * 0.27);
+      zoom = reduced.matches || progress === 1 ? 1 : 1 + pull + bump;
+      view();
+      if (progress === 1) {
+        side = 1;
+        flow.dispatch("turnDone");
+        baseline = wash.measure(camera);
+        lastScore = baseline;
+        lastRead = time;
+        setProgress(50);
+        if (baseline >= ENOUGH) {
+          readScore();
+        }
+      }
+    }
+    if (state === "done") {
+      const progress = MathUtils.clamp((time - cleanAt) / TIMING.shine, 0, 1);
+      if (progress < 1 || !restored) {
+        hero.restore(progress * progress * (3 - 2 * progress));
+        restored = progress === 1;
+      }
+      if (time - cleanAt > 1830) {
+        hud.setTrackerVisible(false);
+        flow.dispatch("shineDone");
+        tune.start();
+      }
+    }
+    if (state === "tune" && tunePose) {
+      const progress = MathUtils.clamp(
+        (time - tunePose.start) / (reduced.matches ? 180 : TIMING.tuneStage),
+        0,
+        1,
+      );
+      const eased = smooth(progress);
+      const target = tunePose.target;
+      angle = progress === 1 ? tunePose.to : tunePose.from + tunePose.delta * eased;
+      zoom = MathUtils.lerp(tunePose.zoom, target.zoom, eased);
+      look.set(
+        0,
+        MathUtils.lerp(tunePose.look.y, target.y, eased),
+        MathUtils.lerp(tunePose.look.z, target.forward, eased),
+      );
+      view();
+      if (progress === 1) {
+        tunePose = null;
+      }
+    }
+
+    tune.update(time);
+
+    if (canWash() && queue.length) {
+      dirt.dab(queue, RADIUS, HARDNESS);
+      queue = [];
+      edited = true;
+    }
+    if (canWash() && (needsRead || (edited && time - lastRead > 330))) {
+      needsRead = false;
+      edited = false;
+      lastRead = time;
+      readScore();
+    }
+
+    audio.hose(canWash() && active !== null);
+    const washerVisible = canWash() || state === "idle" || state === "intro";
+    fx.frame(
+      time,
+      washerVisible,
+      impact,
+      canWash() && active !== null,
+      prevScreen,
+      washerVisible && active === null,
+    );
+    finale.update(time);
+
+    renderer.render(scene, camera);
+    fx.render(renderer);
+
+    if (firstFrame) {
+      firstFrame = false;
+      readyResolve?.();
+      readyResolve = undefined;
+    }
+  }
+
+  const loop = createLoop({ onFrame: (dt, now) => frame(now) });
+  view();
+
+  if (import.meta.env.DEV) {
+    (globalThis as typeof globalThis & { __ad?: unknown }).__ad = {
+      state: () => ({
+        phase: flow.state,
+        progress: display,
+        score: lastScore,
+        tuneStage: tune.stage,
+        finale: finale.state(),
+        audio: audio.ready(),
+        trackerVisible: !hud.tracker.hidden,
+        turnVisible: !hud.turn.hidden,
+      }),
+      score: () => readScore(),
+      paintView: (stride = 34) => {
+        const points: Vector3[] = [];
+        for (let y = 0; y < innerHeight; y += stride) {
+          for (let x = 0; x < innerWidth; x += stride) {
+            const hit = rayHit(x, y);
+            if (hit) {
+              points.push(hero.body.worldToLocal(hit.clone()));
+            }
+          }
+        }
+        dirt.dab(points, RADIUS, HARDNESS);
+        return readScore();
+      },
+    };
+  }
 
   let disposed = false;
 
   return {
+    ready,
     start() {
+      idleStart = performance.now();
       loop.start();
-    },
-    stop() {
-      loop.stop();
     },
     dispose() {
       if (disposed) {
@@ -60,7 +582,22 @@ export function createApp(): App {
       }
       disposed = true;
       loop.dispose();
-      globalThis.removeEventListener("resize", resize, false);
+      offTurn();
+      offMute();
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("pointerdown", unlock, { capture: true });
+      window.removeEventListener("keydown", unlock);
+      globalThis.removeEventListener("resize", resize);
+      hud.dispose();
+      tune.dispose();
+      audio.dispose();
+      dirt.dispose();
+      dirtTextures.dispose();
       rendererHandle.dispose();
       renderer.domElement.remove();
       scene.clear();

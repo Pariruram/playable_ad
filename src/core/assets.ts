@@ -17,22 +17,34 @@ function embeddedModel(): Uint8Array | undefined {
   return bytes;
 }
 
+function isGlb(buffer: ArrayBuffer): boolean {
+  return buffer.byteLength >= 12 && new DataView(buffer).getUint32(0, true) === 0x46546c67;
+}
+
 async function loadCarBuffer(): Promise<ArrayBuffer> {
   const embedded = embeddedModel();
   if (embedded) {
-    return embedded.buffer.slice(
+    const buffer = embedded.buffer.slice(
       embedded.byteOffset,
       embedded.byteOffset + embedded.byteLength,
     ) as ArrayBuffer;
+    if (!isGlb(buffer)) {
+      throw new Error("Embedded car model is not a GLB.");
+    }
+    return buffer;
   }
   const candidates = [
     new URL("models/coupe-game.glb", document.baseURI),
-    new URL("../public/models/coupe-game.glb", document.baseURI),
+    new URL("../models/coupe-game.glb", document.baseURI),
   ];
   for (const url of candidates) {
     const response = await fetch(url);
-    if (response.ok) {
-      return response.arrayBuffer();
+    if (!response.ok) {
+      continue;
+    }
+    const buffer = await response.arrayBuffer();
+    if (isGlb(buffer)) {
+      return buffer;
     }
   }
   throw new Error("Car model failed to load.");
