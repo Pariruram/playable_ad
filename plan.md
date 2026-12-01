@@ -206,3 +206,7 @@ npm run check               # lint + typecheck + unit + build + audit
 ## 10. Change log
 
 - 2026-12-02: baseline commit `7c56415`; plan.md created; Stage 1 started.
+- 2026-12-02: Stage 1 complete (`70da8fc`): Phaser/Colyseus removed, source GLB moved out of `public/`.
+- 2026-12-02: Stage 2 complete (`0c856e1` + verification): `dirt` promoted to `src/` TypeScript
+  architecture; root entry switched; `core/` and the old prototype archived under `legacy/`.
+  Manual smoke passed: idle → wash front → turn → wash back → tune ×3 → launch → CTA.

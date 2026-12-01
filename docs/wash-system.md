@@ -1,29 +1,41 @@
-# Трипланарная грязь · Three.js r187 · WebGL 2
+# Wash system
 
-**Запуск:** открыть `car-power-wash.html` из корня проекта. Удерживайте мышь или проведите по кузову пальцем. На отметке 50% нажмите крупную пульсирующую стрелку в центре и домойте обратную сторону. На развороте камера отъезжает и пружинит обратно. `washer.js` строит 3D-модель пистолета с перчаткой и отдаёт точку сопла для струи. Суффикс `#uv1` включает канал `uv1` без атрибута `uv`. Стекло, колёса и накладки не входят в маску. Этот вариант отделён от WebGPU-версии playable. Пересборка: `node dirt/build-standalone.mjs` из `car-tuning` после установки зависимостей (обновится `car-tuning-ad.html`). Ранние автономные превью `car-power-wash.html` и `car-dirt-lab.html` сохранены отдельно. Финальный playable использует подготовленное `public/models/coupe-game.glb`, автоматически переключает мойку на обвес, диски и спойлер, а затем на выезд и CTA `#`.
+Current modules (all in `src/`):
 
-`view-wash.js` измеряет остаток грязи по видимым пикселям кузова с каждого из двух ракурсов. Около 90% видимой очистки включается дочистка по буферу глубины. Первая сторона доводит общий трекер до 50%, не обнуляя невидимую маску; вторая доводит до 100% и очищает всю оставшуюся маску. При развороте отсчёт начинает с новой видимой базы, чтобы уже чистые участки не выглядели новым мазком.
+| File | Responsibility |
+| --- | --- |
+| `stages/wash/atlas.ts` | Builds a padded, independent-chart UV atlas + surface-area coverage map |
+| `stages/wash/surface-dirt.ts` | 512² GPU mask, brush painting, coverage reduction, PBR patch |
+| `stages/wash/view-wash.ts` | Measures visible body pixels from the current camera; sweeps visible mask at 50% |
+| `stages/wash/washer.ts` | 3D pressure-washer prop, nozzle anchor, water beads |
+| `stages/wash/wash-fx.ts` | SVG jet, spray particles, sparkle celebration |
+| `ui/wash-meter.ts` | Glass water-ring progress UI |
 
-## Подключение к своему мешу
+## Asset pipeline
 
-```js
-import { createSurfaceDirt, makeDirtTextures } from './surface-dirt.js';
-const maps = makeDirtTextures(); // Или передать собственные dirtMap и grungeMap.
-const dirt = createSurfaceDirt({
-  renderer, mesh, uvChannel: 'uv1', ...maps,
-  onProgress: (fraction) => hud.setProgress(fraction),
-  onComplete: () => mesh.dispatchEvent({ type: 'dirtcomplete' }),
-});
-// Обе точки в локальном пространстве mesh. Пример одного мазка:
-dirt.dab(points, 0.44, 0.65);  // Vector3[], радиус в локальных единицах, жёсткость 0–1.
-dirt.measure();               // После отпускания или каждые ~400 мс при изменениях.
-dirt.reset();                 // Белая маска и новый цикл очистки.
-// При удалении: dirt.dispose(); maps.dispose();
+- Source model: `art/source/coupe.glb` (not shipped).
+- Runtime model: `public/models/coupe-game.glb` (1.5 MB before Stage 4 optimization).
+- Builder: `python scripts/prepare-coupe.py` from the project root. It splits the source into
+  `body`, four tires and four rims, creates `TEXCOORD_1` (`uv1`) for the wash atlas, resizes embedded
+  maps, and writes the runtime GLB. Source assets are never modified.
+
+## Runtime contract
+
+```ts
+const textures = makeDirtTextures();
+const dirt = createSurfaceDirt({ renderer, mesh: body, uvChannel: "uv1", atlasPad: 1.4, allowSubtexel: true, ...textures });
+const wash = createViewWash(renderer, body, car, dirt);
+// pointer drag: raycast body -> body.worldToLocal(hit) -> dirt.dab(points, 0.57, 0.69)
+// every ~330 ms: wash.measure(camera); at >= 0.9 wash.sweep(camera)
 ```
 
-- `atlas.js` строит UV-проход из геометрии, добавляет двухтексельные защитные полосы на краях островов и вычисляет веса площади поверхности. У предоставленного атласа должны быть уникальные острова с местом под полосы. Модуль отклоняет выходящие за границы координаты, вырожденные UV, треугольники без покрытых текселей и перекрытия, попавшие в центры текселей при 512×512. Это не замена геометрической проверке UV произвольного ассета на субтексельные пересечения. Не используйте зеркальные или наложенные острова.
-- `surface-dirt.js` использует линейно фильтруемую R8-маску без мипмапов. `ShaderMaterial` рисует геометрию в UV-пространстве, вычисляет расстояние до кисти в 3D, применяет `MinEquation` без теста глубины. В одном проходе до 16 точек. PBR-шейдер читает грязь и шум по локальным позиции и нормали, а маску — по `uv` или `uv1`. Грязь меняет цвет, шероховатость, металличность и интенсивность верхнего лака.
-- Редукция GPU суммирует вклад всех 512×512 текселей в RGBA8-буфер 64×64: вес поверхности и вес оставшейся грязи упакованы в две 16-битные величины. Шкала — оценка по покрытой локальной площади, а не доля белых пикселей атласа. При ≥96% модуль очищает маску, выдаёт 100% и один раз вызывает `onComplete` до сброса.
-- `demo.js` показывает Pointer Events, raycast и `worldToLocal`, интерполирует быстрые движения, не соединяет отдельные касания через промах и проверяет прогресс примерно раз в 330 мс во время изменений либо после отпускания. Интерполяция UV-координат для кисти не используется.
+Constraints:
 
-Ограничения: одна статическая геометрия `Mesh` с `MeshStandardMaterial` или `MeshPhysicalMaterial`, без существующего `onBeforeCompile`, деформаций, инстансинга и массивов материалов. Раздельные UV-острова могут немного по-разному дискретизировать мягкий край кисти; padding не даёт им подтянуть белый фон атласа. Для очень мелких островов сделайте более плотную развёртку или увеличьте разрешение маски. Радиус задан в локальных единицах, поэтому неравномерный масштаб растянет его в мире.
+- One static `Mesh` with a single `MeshStandardMaterial`/`MeshPhysicalMaterial`, no existing
+  `onBeforeCompile`, no skinning, morphing or instancing.
+- UV islands must be unique and padded; overlapping or sub-texel islands are rejected.
+- Brush coordinates are mesh-local; radius is local-space.
+- The mask is an R8 texture without mipmaps; the PBR shader reads local position, normal and `uv1`.
+- The progress reduction is a GPU pass to a 64×64 RGBA8 target; the readback is synchronous today
+  (Stage 4 checks async readback / lower frequency).
+- `dispose()` restores the original material and deletes the temporary `dirtAtlasUV` attribute.

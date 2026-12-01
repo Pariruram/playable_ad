@@ -82,7 +82,7 @@ wash gesture, 50% turn, tune stages, launch, CTA; only structure and types chang
   - Acceptance: `npm run build` uses only `src/`; no imports from `dirt/` or `core/`; `grep` clean.
   - Commit: `refactor: archive meshy runtime and old prototype`
 
-- [ ] **T2.8 — Stage 2 verification record**
+- [x] **T2.8 — Stage 2 verification record**
   - `docs/stage-2-verification.md`: file tree, `npm run check`, build output, manual smoke checklist, known gaps (adapters in Stage 3, asset optimization in Stage 4).
   - Archive `task.md` to `tasks/phase-2.md`.
   - Commit: `docs: record stage 2 promotion and architecture`
