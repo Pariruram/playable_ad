@@ -6,9 +6,9 @@ import {createViewWash} from '../src/stages/wash/view-wash';
 import {createWashFx} from '../src/stages/wash/wash-fx';
 import {createWashMeter} from '../src/ui/wash-meter';
 import {makeGarage} from '../src/entities/garage';
-import {createTunePanel} from './tune-panel.js';
-import {createDriveAudio} from './audio/drive-audio.js';
-import {createFinale} from './finale.js';
+import {createTunePanel} from '../src/stages/tune/tune-panel';
+import {createAudio} from '../src/audio/audio';
+import {createFinale} from '../src/stages/finale/finale';
 const get=id=>document.getElementById(id);
 const ENOUGH=.90;
 async function start(){
@@ -28,7 +28,7 @@ async function start(){
  const idleStart=performance.now();
  let phase='idle',side=0,angle=0,zoom=1,turnAt=0,baseline=0,display=0,lastRead=0,needsRead=false,edited=false,lastScore=0,cleanAt=0,intro=null,firstTap=null;
  let tunePose=null;
- const host=document.querySelector('main'),sound=createDriveAudio();
+ const host=document.querySelector('main'),sound=createAudio();
  window.addEventListener('pointerdown',sound.unlock,{passive:true,capture:true});window.addEventListener('keydown',sound.unlock,{passive:true});
  const finale=createFinale({scene,camera,car,roll,garage,key,rim,hemi,audio:sound,host,onEnd:()=>{phase='cta';}});
  const tune=createTunePanel(host,{install,onMount:i=>{onMount(i);sound.snd('drop_place',.62,.95+i*.038);},onChoose:()=>sound.snd('ui_click',.44),onStage:i=>{const az=Math.atan2(startArm.x,-startArm.z),pose=[{a:az-.23,z:.84,y:.64,f:-.48},{a:az+Math.PI/2,z:1.015,y:.80,f:0},{a:Math.PI,z:1,y:.86,f:0}][i];

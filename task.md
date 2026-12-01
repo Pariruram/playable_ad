@@ -57,7 +57,7 @@ wash gesture, 50% turn, tune stages, launch, CTA; only structure and types chang
   - Acceptance: `npm run typecheck`; `npm run build`; wash modules have no `any` in public API.
   - Commit: `refactor(wash): move wash system to typed modules`
 
-- [ ] **T2.5 — Migrate tune, finale, audio, and UI**
+- [x] **T2.5 — Migrate tune, finale, audio, and UI**
   - `src/stages/tune/`, `src/stages/finale/`, `src/audio/`, `src/ui/hud.ts`, `src/ui/part-art.ts`.
   - Replace DOM-id lookups with injected UI root/refs.
   - Move CSS from `dirt/*.css` into `src/ui/styles.css` (tokens + components).
