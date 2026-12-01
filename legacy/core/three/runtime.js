@@ -22,7 +22,7 @@
 // gets `session` as well: the match's state for this player and the way to send actions and
 // commands. The match runs in the rules, so the runtime does not pause such a game.
 import * as THREE from "three";
-import * as gameModule from "../../src/game.js";
+import * as gameModule from "../../prototype/game.js";
 import { clearPlacements, disposeObject, preloadModels, settleModels } from "../assets.js";
 import { createAudio } from "../audio.js";
 import { createFlow } from "../flow.js";

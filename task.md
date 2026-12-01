@@ -74,7 +74,7 @@ wash gesture, 50% turn, tune stages, launch, CTA; only structure and types chang
   - Acceptance: `npm run dev` renders the playable; `npm run build` succeeds; manual smoke: idle → tap → wash → 50% → turn → back → tune ×3 → launch → CTA placeholder.
   - Commit: `feat(app): wire playable fsm and switch root entry`
 
-- [ ] **T2.7 — Archive old runtime/prototype; remove `dirt` shell**
+- [x] **T2.7 — Archive old runtime/prototype; remove `dirt` shell**
   - `git mv core legacy/core`; `git mv src/game.js legacy/prototype/game.js`; `git mv src/hud.css legacy/prototype/hud.css`.
   - Remove `dirt/` after verifying all imports moved; remove `dirt/vite.config.js`, `dirt/build-standalone.mjs`, `dirt/index.html`, `dirt/*.js`, `dirt/*.css`, `dirt/README.md` (keep a short note in `docs/`).
   - Remove `@dimforge/rapier3d-compat` (only `legacy/core/physics.js` uses it; document that legacy is not built).

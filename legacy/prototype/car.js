@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { material, mesh, box, group } from './entities/primitives';
+import { material, mesh, box, group } from '../../src/entities/primitives';
 export { material, mesh, box, group };
 const tire=material('#161821'), dark=material('#141d28'), glass=material('#14364e',.19,.3), trim=material('#354a5d',.33,.42);
 const glow=(color)=>new T.MeshBasicMaterial({color});
