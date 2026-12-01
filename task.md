@@ -49,7 +49,7 @@ wash gesture, 50% turn, tune stages, launch, CTA; only structure and types chang
   - Acceptance: `npm run typecheck`; `npm run build` still passes; `dirt` dev page imports resolve.
   - Commit: `refactor(entities): move car garage and primitives to src`
 
-- [ ] **T2.4 — Migrate wash system to `src/stages/wash/`**
+- [x] **T2.4 — Migrate wash system to `src/stages/wash/`**
   - `atlas.ts`, `surface-dirt.ts`, `view-wash.ts`, `washer.ts`, `wash-fx.ts` from `dirt/`.
   - `wash-meter.ts` as a UI component under `src/ui/`.
   - Keep algorithms and constants; add explicit types for public methods and dispose/reset.
