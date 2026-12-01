@@ -31,7 +31,7 @@ missing. Do not add analytics or external requests.
   - Acceptance: `npm run typecheck`, `npm run lint`, `npm run build`.
   - Commit: `feat(ad): add ad port and preview adapter`
 
-- [ ] **T3.2 — Google, Meta and TikTok adapters**
+- [x] **T3.2 — Google, Meta and TikTok adapters**
   - Google: `ExitApi.exit()`; no fallback redirect.
   - Meta: `FbPlayableAd.onCTAClick()`; no MRAID, no URL.
   - TikTok: `window.openAppStore()`; SDK injected by the build later.

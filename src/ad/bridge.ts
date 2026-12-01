@@ -1,12 +1,21 @@
 import type { AdNetworkId, AdPort } from "../types";
+import { createGoogleAdapter } from "./networks/google";
+import { createMetaAdapter } from "./networks/meta";
 import { createPreviewAdapter } from "./networks/preview";
+import { createTikTokAdapter } from "./networks/tiktok";
 
 export function createAdBridge(network: AdNetworkId, ctaUrl: string): AdPort {
   switch (network) {
+    case "google":
+      return createGoogleAdapter();
+    case "meta":
+      return createMetaAdapter();
+    case "tiktok":
+      return createTikTokAdapter();
     case "preview":
       return createPreviewAdapter(ctaUrl);
     default:
-      // Adapters for the production networks are added in T3.2/T3.3.
+      // MRAID is added in T3.3.
       return createPreviewAdapter(ctaUrl);
   }
 }
