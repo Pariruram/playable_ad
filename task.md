@@ -67,6 +67,19 @@ Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B
   - Commit: `perf(wash): use async readback where supported` **or**
     `docs: defer async readback with evidence`
 
+- [ ] **T4.6 — Cull finale road until launch; re-measure budgets**
+  - T4.3 measured ~82 draw calls / ~71,609 triangles at idle/wash. `nightRoad` is constructed upfront
+    and visible during wash; hide it until `finale.start()`.
+  - Add `setVisible(visible)` to `nightRoad` and hide `road`, `stars`, `ahead`, `behind`, and its point
+    light until launch; restore on start. Do not change the finale visuals after launch.
+  - Re-measure idle/wash with `window.__ad.state()` (`drawCalls`, `triangles`). Target ≤60/≤50k.
+    If still over, document the remaining cause and the accepted exception; do not blindly delete art.
+  - If the pre-existing `atlas.unwrap` bounding-sphere NaN warning is easy to fix safely, fix it in
+    this item; otherwise record it for Stage 6.
+  - Acceptance: idle/wash draw calls/triangles reported before/after; full flow smoke; typecheck/test/
+    lint/build.
+  - Commit: `perf(finale): cull night road until launch`
+
 - [ ] **T4.5 — Stage 4 verification**
   - `docs/stage-4-verification.md`: GLB before/after, JS size, texture sizes, first-frame timing,
     draw calls/triangles, pixel-ratio behavior, full-flow smoke.
