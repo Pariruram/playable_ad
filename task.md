@@ -40,7 +40,7 @@ missing. Do not add analytics or external requests.
     API is absent.
   - Commit: `feat(ad): add google meta and tiktok adapters`
 
-- [ ] **T3.3 — MRAID adapter + lifecycle**
+- [x] **T3.3 — MRAID adapter + lifecycle**
   - Wait for `mraid` ready; `mraid.open(CTA_URL)`.
   - `viewableChange` and `stateChange` -> `onPause`/`onResume`.
   - `isViewable()` reflects MRAID when available.
