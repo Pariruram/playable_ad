@@ -57,7 +57,7 @@ missing. Do not add analytics or external requests.
   - Acceptance: dev smoke with preview adapter; CTA called once; mute works; background pause.
   - Commit: `feat(ad): wire network bridge and lifecycle into app`
 
-- [ ] **T3.5 — Stage 3 verification**
+- [x] **T3.5 — Stage 3 verification**
   - `docs/stage-3-verification.md`: adapter matrix, dev smoke, unit output, known gaps.
   - Archive `task.md` to `tasks/phase-3.md`.
   - Commit: `docs: record stage 3 ad layer verification`

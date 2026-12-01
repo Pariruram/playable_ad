@@ -210,3 +210,6 @@ npm run check               # lint + typecheck + unit + build + audit
 - 2026-12-02: Stage 2 complete (`0c856e1` + verification): `dirt` promoted to `src/` TypeScript
   architecture; root entry switched; `core/` and the old prototype archived under `legacy/`.
   Manual smoke passed: idle → wash front → turn → wash back → tune ×3 → launch → CTA.
+- 2026-12-02: Stage 3 complete (`ed953eb` + verification): AdPort + Google/Meta/TikTok/MRAID/preview
+  adapters, CTA once, lifecycle holds, audio suspend/resume, visibility MRAID state. 8 unit tests
+  green. Google exitapi/TikTok SDK injection and `CTA_URL` remain for Stage 5.
