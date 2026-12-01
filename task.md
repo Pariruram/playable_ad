@@ -21,7 +21,7 @@ missing. Do not add analytics or external requests.
 
 ## Checklist
 
-- [ ] **T3.1 — Ad contract, globals, preview adapter**
+- [x] **T3.1 — Ad contract, globals, preview adapter**
   - `src/ad/bridge.ts`: `createAdBridge(network, ctaUrl): AdPort`.
   - `src/ad/networks/preview.ts`: local preview; opens `CTA_URL` only when it is a real URL, otherwise
     logs and does nothing.
