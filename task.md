@@ -18,7 +18,7 @@ wash gesture, 50% turn, tune stages, launch, CTA; only structure and types chang
 
 ## Checklist
 
-- [ ] **T2.1 — Add TypeScript/Vitest/ESLint/Prettier tooling**
+- [x] **T2.1 — Add TypeScript/Vitest/ESLint/Prettier tooling**
   - Install dev deps: `typescript`, `vitest`, `@types/node`, `eslint`, `@eslint/js`, `typescript-eslint`, `prettier`.
   - Add `tsconfig.json` (`strict`, `noEmit`, `allowJs: true` during migration, `checkJs: false`).
   - Add `vitest.config.ts` (node environment, `tests/unit/**/*.test.ts`).

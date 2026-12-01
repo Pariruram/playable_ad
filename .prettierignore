@@ -1,0 +1,11 @@
+node_modules/
+dist/
+core/
+dirt/
+legacy/
+.versions/
+art/
+public/
+docs/
+tasks/
+package-lock.json
