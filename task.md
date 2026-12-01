@@ -1,90 +1,95 @@
-# Stage 3.5 — Three.js native pass
+# Stage 4 — Assets + performance
 
-Active stage: **3.5 of 7**  
+Active stage: **4 of 7**  
 Plan: `plan.md`  
-Previous: Stage 3 complete (`86cebbe`)  
+Previous: Stage 3.5 complete (`322752b`)  
 Subagent model: **`opencode/hy4-flash-free`** (“Hy4 flash Free”)  
 Rule: **one checklist item = one commit**.
 
 ## Context
 
-Replace hand-written engine code with three.js-native APIs where they exist. Do **not** rewrite
-domain code that three.js does not cover (dirt shader, UV visibility scoring, procedural art, FSM,
-HUD, audio synth, ad adapters).
+Current runtime GLB: `public/models/coupe-game.glb` = **1,517,776 B**.
+Meta single-HTML target is ≤1.8 MB; the GLB must shrink to **≤800 KB** before inlining.
+Current JS build: ~774.91 KB minified / 206.65 KB gzip. Native loop, camera mixer and
+coverage-only atlas are already in place.
 
-Order is deliberate: loop → camera → atlas. Each item must keep the playable runnable.
+Source model: `art/source/coupe.glb` (7.3 MB, never shipped).
+Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B).
 
 ## Checklist
 
-- [x] **T3.5.1 — Native render loop + Timer**
-  - `src/core/loop.ts`: remove hand-written `requestAnimationFrame` and delta math.
-  - Use `renderer.setAnimationLoop(...)` and `THREE.Timer` (`update(timestamp)`, `getDelta()`).
-  - Pause: `setAnimationLoop(null)`; resume: `timer.reset()` + restart.
-  - `src/ui/wash-meter.ts`: remove its own `requestAnimationFrame`; drive progress from the app
-    tick or WAAPI. No second loop.
-  - Keep `onPause`/`onResume` behavior used by `src/ad/lifecycle.ts`.
-  - Acceptance: `rg "requestAnimationFrame" src` empty; `npm run typecheck && npm run test &&
-    npm run lint && npm run build`; dev smoke: idle → wash → turn → tune → CTA still works.
-  - Commit: `refactor(core): use renderer animation loop and timer`
+- [ ] **T4.1 — Asset optimization pipeline + optimized GLB**
+  - Add a reproducible Node pipeline (prefer `@gltf-transform/core` + `functions` + `sharp`;
+    `gltf-transform` CLI is acceptable) under `scripts/`.
+  - Optimize `public/models/coupe-game.glb` to **≤800 KB**:
+    - textures: baseColor ≈1024 JPEG, metallicRoughness ≈512 JPEG, normal ≈512 (PNG/JPEG);
+    - geometry: quantize POSITION/NORMAL/TEXCOORD_0/TEXCOORD_1 if it preserves rendering;
+    - prune/dedup; do not join nodes or rename nodes.
+  - Preserve exactly:
+    - node names `body`, `tire_front_l/rear_l/front_r/rear_r`, `rim_front_l/...`;
+    - tire extras `center`, `radius`, `outerX`;
+    - `TEXCOORD_1` (`uv1`) on the body;
+    - one material, embedded textures, no external URIs.
+  - `art/source/coupe.glb` is untouched; `scripts/prepare-coupe.py` remains the source pipeline.
+  - Add `npm run assets:optimize`.
+  - Acceptance: output ≤800 KB; `@gltf-transform inspect` or a Node check confirms nodes/uv1/extras;
+    `docs/stage-4-assets.md` records before/after sizes and texture dimensions.
+  - Commit: `build(assets): optimize runtime coupe model`
 
-- [x] **T3.5.2 — Camera AnimationMixer + CatmullRomCurve3**
-  - `src/core/camera-rig.ts`: remove the custom `Tween` class/logic.
-  - Build `AnimationClip`s with `VectorKeyframeTrack(".position")` and
-    `QuaternionKeyframeTrack(".quaternion")` for intro/turn/tune/launch poses.
-  - `AnimationMixer(camera)` with `LoopOnce`, `clampWhenFinished`, `crossFade`.
-  - Idle orbit uses `CatmullRomCurve3` + `getPointAt`; `camera.lookAt(target)`.
-  - `prefers-reduced-motion` applies poses instantly.
-  - `finale` keeps direct camera control; stop/pause mixer on launch.
-  - Acceptance: no custom `Tween`; full flow visually equivalent; typecheck/test/lint/build.
-  - Commit: `refactor(camera): use animation mixer and curve`
+- [ ] **T4.2 — Runtime validation for the optimized GLB**
+  - Add a small Node or Vitest check that parses the optimized GLB and asserts:
+    body/tire/rim names, `TEXCOORD_1`, tire extras, embedded images, triangle count.
+  - Ensure `GLTFLoader` still loads it and `createHero` finds `body` + `uv1`.
+  - If quantization requires `KHR_mesh_quantization`, verify GLTFLoader handles it without a new
+    decoder. If meshopt is used, add and measure `MeshoptDecoder`; if it breaks the size budget, stop
+    and remove it.
+  - Acceptance: check passes; `npm run typecheck/test/lint/build`; dev smoke of the car loads.
+  - Commit: `test(assets): validate optimized runtime model`
 
-- [x] **T3.5.3 — Coverage-only offline atlas bake**
-  - Add `scripts/bake-atlas.py` (Python 3.11 + numpy + Pillow, both installed) that:
-    - reads `public/models/coupe-game.glb` directly (no trimesh/xatlas/.pydeps),
-    - applies the exact hood/fender damage from `src/entities/car.ts` to body positions,
-    - rasterizes 512² RGBA coverage with packed16 area in RG (same semantics as `buildAtlas`),
-    - writes `public/models/coupe-atlas.png` and `coupe-atlas.json`
-      (`size`, `pad`, `triangles`, `occupied`, `maxDensity`, UV1 params).
-  - Do **not** bake unwrap: 22,938 vertices × 20 B = 458,760 B raw; zlib 306,032 B; quantized
-    171,953 B — too large for Meta single HTML. Runtime unwrap stays.
-  - Add `npm run assets:atlas` → `python scripts/bake-atlas.py`.
-  - Do not change runtime yet; this item is the asset pipeline + measurement.
-  - Acceptance: script runs from project root; outputs deterministic; metadata matches current atlas
-    (occupied ≈ 79,766, triangles 7,646); `docs/stage-3.5-atlas.md` records size/measurements;
-    `coupe-game.glb` still builds/loads.
-  - Commit: `build(assets): bake wash atlas coverage`
+- [ ] **T4.3 — Shader precompile + adaptive DPR**
+  - Before the first frame, `await renderer.compileAsync(scene, camera)`; keep the loader until the
+    first rendered frame.
+  - Add a small quality controller: start at pixel ratio 1.65, step down 1.35 → 1.15 → 1.0 when the
+    average frame time is poor; raise only with hysteresis, never above the initial cap.
+  - Keep `renderer.setAnimationLoop`; do not add a second loop.
+  - Acceptance: typecheck/test/lint/build; loader hides after first frame; dev smoke; report draw
+    calls/triangles and the pixel-ratio steps.
+  - Commit: `perf(renderer): precompile shaders and adapt pixel ratio`
 
-- [x] **T3.5.4 — Runtime atlas loader; remove coverage rasterizer**
-  - `src/stages/wash/atlas.ts`: load `coupe-atlas.png` with `TextureLoader`
-    (`flipY=false`, `colorSpace=NoColorSpace`, `NearestFilter`) and keep unwrap generation from
-    `uv1`. Remove only the coverage rasterization/claims block and unused `seams` output.
-  - `createSurfaceDirt` receives the baked coverage texture; `surface-dirt.ts` / `view-wash.ts`
-    public contracts stay stable.
-  - Keep the damaged-position assumption: the bake already matches `createHero` damage.
-  - Acceptance: no coverage rasterization loops in runtime; wash visuals and `measure()` behavior
-    identical; typecheck/test/lint/build; dev smoke wash front/back.
-  - Commit: `refactor(wash): load baked atlas coverage`
+- [ ] **T4.4 — Async readback spike (measure/defer with evidence)**
+  - Evaluate `renderer.readRenderTargetPixelsAsync` for `surface-dirt.measure()` and
+    `view-wash.measure()` (both read RGBA/UnsignedByte targets).
+  - If it can be added without changing progress semantics or adding jank, implement a guarded
+    async path (no concurrent reads; fall back to sync).
+  - If it complicates the FSM noticeably, **stop and document**: keep sync at the current 330 ms
+    cadence and record the reason in `docs/stage-4-performance.md`.
+  - Acceptance: typecheck/test/lint/build; measured wash progress unchanged.
+  - Commit: `perf(wash): use async readback where supported` **or**
+    `docs: defer async readback with evidence`
 
-- [x] **T3.5.5 — Stage 3.5 verification**
-  - `docs/stage-3.5-verification.md`: before/after bundle size, atlas size, startup timing, full-flow
-    smoke, stop conditions.
-  - Archive `task.md` to `tasks/phase-3.5.md`; update `plan.md` change log.
-  - Commit: `docs: record stage 3.5 threejs native pass`
+- [ ] **T4.5 — Stage 4 verification**
+  - `docs/stage-4-verification.md`: GLB before/after, JS size, texture sizes, first-frame timing,
+    draw calls/triangles, pixel-ratio behavior, full-flow smoke.
+  - Archive `task.md` to `tasks/phase-4.md`; update `plan.md` change log.
+  - Commit: `docs: record stage 4 assets and performance`
 
 ## Verification commands
 
 ```bash
+npm run assets:optimize
 npm run typecheck
 npm run test
 npm run lint
 npm run build
-# dev smoke: full flow + background/resume + mute
+# dev smoke: cold load, full flow, background/resume
 ```
 
 ## Notes / risks
 
-- `AnimationMixer` adds ~20–30 KB; measure and report.
-- Atlas unwrap size is the main risk; do not force it into Meta 1.8 MB.
-- Keep `wash-fx.ts` SVG jet and HUD untouched in this stage.
-- One writer per file. Do not run two subagents editing `src/app.ts` concurrently.
-- If a requirement is unclear, stop and ask; do not invent.
+- Do not replace `public/models/coupe-game.glb` until the optimized file passes the node/uv1/extras
+  check and a dev smoke.
+- If the GLB cannot reach 800 KB without visible damage, stop and report the exact texture/geometry
+  budget.
+- No Meshopt decoder unless it earns its size; quantization first.
+- One writer per file. Do not edit `src/app.ts` from two subagents concurrently.
+- `CTA_URL` remains TBD; do not invent it.
