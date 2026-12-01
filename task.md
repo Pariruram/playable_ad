@@ -38,7 +38,7 @@ Order is deliberate: loop → camera → atlas. Each item must keep the playable
   - Acceptance: no custom `Tween`; full flow visually equivalent; typecheck/test/lint/build.
   - Commit: `refactor(camera): use animation mixer and curve`
 
-- [ ] **T3.5.3 — Coverage-only offline atlas bake**
+- [x] **T3.5.3 — Coverage-only offline atlas bake**
   - Add `scripts/bake-atlas.py` (Python 3.11 + numpy + Pillow, both installed) that:
     - reads `public/models/coupe-game.glb` directly (no trimesh/xatlas/.pydeps),
     - applies the exact hood/fender damage from `src/entities/car.ts` to body positions,
