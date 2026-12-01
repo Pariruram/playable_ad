@@ -27,7 +27,7 @@ Order is deliberate: loop → camera → atlas. Each item must keep the playable
     npm run lint && npm run build`; dev smoke: idle → wash → turn → tune → CTA still works.
   - Commit: `refactor(core): use renderer animation loop and timer`
 
-- [ ] **T3.5.2 — Camera AnimationMixer + CatmullRomCurve3**
+- [x] **T3.5.2 — Camera AnimationMixer + CatmullRomCurve3**
   - `src/core/camera-rig.ts`: remove the custom `Tween` class/logic.
   - Build `AnimationClip`s with `VectorKeyframeTrack(".position")` and
     `QuaternionKeyframeTrack(".quaternion")` for intro/turn/tune/launch poses.

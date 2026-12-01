@@ -50,12 +50,6 @@ interface Intro {
 }
 
 interface TunePose {
-  from: number;
-  to: number;
-  delta: number;
-  zoom: number;
-  look: Vector3;
-  target: { angle: number; zoom: number; y: number; forward: number };
   start: number;
 }
 
@@ -88,8 +82,6 @@ export async function createApp(): Promise<App> {
   const look = new Vector3(...CAMERA.target);
   const startArm = new Vector3(...CAMERA.startArm).normalize();
   const azimuth = Math.atan2(startArm.x, -startArm.z);
-  let angle = 0;
-  let zoom = 1;
 
   const garage = makeGarage(scene);
   const hero = await createHero(scene);
@@ -144,10 +136,6 @@ export async function createApp(): Promise<App> {
   });
   let firstFrame = true;
 
-  function view(): void {
-    rig.view({ angle, zoom, look });
-  }
-
   function setProgress(value: number): void {
     display = value;
     meter.set(value, !reduced.matches);
@@ -161,7 +149,21 @@ export async function createApp(): Promise<App> {
     if (flow.state !== "idle") {
       return;
     }
-    intro = { angle, zoom, at: performance.now() };
+    const fromAngle = rig.state.angle;
+    const fromZoom = rig.state.zoom;
+    intro = { angle: fromAngle, zoom: fromZoom, at: performance.now() };
+    rig.animate(
+      TIMING.intro,
+      (progress) => {
+        const eased = smooth(progress);
+        return {
+          angle: fromAngle * (1 - eased),
+          zoom: MathUtils.lerp(fromZoom, 1, eased),
+          look,
+        };
+      },
+      { reducedMotion: reduced.matches },
+    );
     flow.dispatch("start");
     hud.setTrackerVisible(true);
     if (!reduced.matches) {
@@ -336,6 +338,27 @@ export async function createApp(): Promise<App> {
     hud.setTurnVisible(false);
     flow.dispatch("turn");
     turnAt = performance.now();
+    rig.animate(
+      TIMING.turn,
+      (progress) => {
+        const eased = smooth(progress);
+        const pull = progress < 0.78 ? 0.255 * Math.pow(Math.sin((Math.PI * progress) / 0.78), 1.24) : 0;
+        const bumpProgress = MathUtils.clamp((progress - 0.75) / 0.25, 0, 1);
+        const bump =
+          reduced.matches || progress === 1
+            ? 0
+            : -0.088 *
+              Math.sin(bumpProgress * Math.PI * 2.15) *
+              (1 - bumpProgress) *
+              (1 - bumpProgress * 0.27);
+        return {
+          angle: Math.PI * eased,
+          zoom: reduced.matches || progress === 1 ? 1 : 1 + pull + bump,
+          look,
+        };
+      },
+      { reducedMotion: reduced.matches },
+    );
     audio.snd("whoosh", 0.52, 0.88);
   });
   const offMute = hud.onMute((muted) => audio.setMuted(muted));
@@ -367,15 +390,28 @@ export async function createApp(): Promise<App> {
         { angle: azimuth + Math.PI / 2, zoom: 1.015, y: 0.8, forward: 0 },
         { angle: Math.PI, zoom: 1, y: 0.86, forward: 0 },
       ][stage];
-      tunePose = {
-        from: angle,
-        to: pose.angle,
-        delta: MathUtils.euclideanModulo(pose.angle - angle + Math.PI, Math.PI * 2) - Math.PI,
-        zoom,
-        look: look.clone(),
-        target: pose,
-        start: performance.now(),
-      };
+      const fromAngle = rig.state.angle;
+      const fromZoom = rig.state.zoom;
+      const fromLook = rig.state.look.clone();
+      const delta = MathUtils.euclideanModulo(pose.angle - fromAngle + Math.PI, Math.PI * 2) - Math.PI;
+      tunePose = { start: performance.now() };
+      look.set(0, pose.y, pose.forward);
+      rig.animate(
+        TIMING.tuneStage,
+        (progress) => {
+          const eased = smooth(progress);
+          return {
+            angle: progress === 1 ? pose.angle : fromAngle + delta * eased,
+            zoom: MathUtils.lerp(fromZoom, pose.zoom, eased),
+            look: new Vector3(
+              0,
+              MathUtils.lerp(fromLook.y, pose.y, eased),
+              MathUtils.lerp(fromLook.z, pose.forward, eased),
+            ),
+          };
+        },
+        { reducedMotion: reduced.matches },
+      );
     },
     onMount(stage) {
       hero.onMount(stage);
@@ -387,6 +423,7 @@ export async function createApp(): Promise<App> {
     },
     onFinished() {
       flow.dispatch("tuneDone");
+      rig.stop();
       finale.start(performance.now(), look);
     },
   });
@@ -397,9 +434,6 @@ export async function createApp(): Promise<App> {
       document.documentElement.clientWidth || globalThis.innerWidth,
       document.documentElement.clientHeight || globalThis.innerHeight,
     );
-    if (flow.state !== "launch" && flow.state !== "cta") {
-      view();
-    }
     if (flow.state === "front" || flow.state === "back") {
       needsRead = true;
     }
@@ -407,25 +441,16 @@ export async function createApp(): Promise<App> {
   resize();
   globalThis.addEventListener("resize", resize);
 
-  function frame(time: number): void {
+  function frame(dt: number, time: number): void {
     meter.update(time);
     const state = flow.state;
-    if (state === "idle" && !reduced.matches) {
-      const elapsed = (time - idleStart) / 1000;
-      angle = 0.51 * Math.sin(elapsed * 0.67);
-      zoom = 1 + 0.071 * Math.sin(elapsed * 0.67) ** 2;
-      view();
-    }
+    rig.update(dt, time);
     if (state === "intro" && intro) {
       const progress = MathUtils.clamp(
         (time - intro.at) / (reduced.matches ? 1 : TIMING.intro),
         0,
         1,
       );
-      const eased = smooth(progress);
-      angle = intro.angle * (1 - eased);
-      zoom = MathUtils.lerp(intro.zoom, 1, eased);
-      view();
       if (progress === 1) {
         flow.dispatch("introDone");
         const first = active !== null ? prevScreen : firstTap;
@@ -447,16 +472,6 @@ export async function createApp(): Promise<App> {
         0,
         1,
       );
-      const eased = smooth(progress);
-      angle = Math.PI * eased;
-      const pull = progress < 0.78 ? 0.255 * Math.pow(Math.sin((Math.PI * progress) / 0.78), 1.24) : 0;
-      const bumpProgress = MathUtils.clamp((progress - 0.75) / 0.25, 0, 1);
-      const bump =
-        reduced.matches || progress === 1
-          ? 0
-          : -0.088 * Math.sin(bumpProgress * Math.PI * 2.15) * (1 - bumpProgress) * (1 - bumpProgress * 0.27);
-      zoom = reduced.matches || progress === 1 ? 1 : 1 + pull + bump;
-      view();
       if (progress === 1) {
         side = 1;
         flow.dispatch("turnDone");
@@ -487,16 +502,6 @@ export async function createApp(): Promise<App> {
         0,
         1,
       );
-      const eased = smooth(progress);
-      const target = tunePose.target;
-      angle = progress === 1 ? tunePose.to : tunePose.from + tunePose.delta * eased;
-      zoom = MathUtils.lerp(tunePose.zoom, target.zoom, eased);
-      look.set(
-        0,
-        MathUtils.lerp(tunePose.look.y, target.y, eased),
-        MathUtils.lerp(tunePose.look.z, target.forward, eased),
-      );
-      view();
       if (progress === 1) {
         tunePose = null;
       }
@@ -540,7 +545,7 @@ export async function createApp(): Promise<App> {
 
   const loop = createLoop({
     renderer,
-    onFrame: (dt, now) => frame(now),
+    onFrame: (dt, now) => frame(dt, now),
     onPause: () => audio.suspend(),
     onResume: () => audio.resume(),
   });
@@ -548,7 +553,6 @@ export async function createApp(): Promise<App> {
     pause: () => loop.pause(),
     resume: () => loop.resume(),
   });
-  view();
 
   if (import.meta.env.DEV) {
     (globalThis as typeof globalThis & { __ad?: unknown }).__ad = {
@@ -588,6 +592,11 @@ export async function createApp(): Promise<App> {
     ready,
     start() {
       idleStart = performance.now();
+      if (!reduced.matches) {
+        rig.startIdle(idleStart);
+      } else {
+        rig.applyView({ angle: 0, zoom: 1, look });
+      }
       loop.start();
     },
     dispose() {
@@ -597,6 +606,7 @@ export async function createApp(): Promise<App> {
       disposed = true;
       lifecycle.dispose();
       loop.dispose();
+      rig.dispose();
       ad.dispose();
       offTurn();
       offMute();
