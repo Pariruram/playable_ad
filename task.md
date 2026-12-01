@@ -56,7 +56,7 @@ Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B
     calls/triangles and the pixel-ratio steps.
   - Commit: `perf(renderer): precompile shaders and adapt pixel ratio`
 
-- [ ] **T4.4 — Async readback spike (measure/defer with evidence)**
+- [x] **T4.4 — Async readback spike (measure/defer with evidence)**
   - Evaluate `renderer.readRenderTargetPixelsAsync` for `surface-dirt.measure()` and
     `view-wash.measure()` (both read RGBA/UnsignedByte targets).
   - If it can be added without changing progress semantics or adding jank, implement a guarded
