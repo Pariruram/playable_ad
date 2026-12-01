@@ -1,70 +1,105 @@
-# Stage 1 — Dead stack cleanup
+# Stage 2 — Promote `dirt` + architecture
 
-Active stage: **1 of 7**  
+Active stage: **2 of 7**  
 Plan: `plan.md`  
 Baseline: `7c56415` / tag `baseline`  
-Rule: **one checklist item = one commit** (commit after the item is verified).
+Previous: Stage 1 complete (`70da8fc`)  
+Rule: **one checklist item = one commit**.
 
 ## Context
 
-The repo contains two playable implementations. The canonical one is `dirt/` (GLB coupe, wash, tune, finale).
-The root `src/game.js` prototype and the Meshy `core/` runtime are not part of the target ad path.
-Stage 1 removes only the dead stack that is safe to remove now. Promotion of `dirt/` and archival of
-`core/` happen in Stage 2, so the app stays runnable after every commit.
+The canonical playable is currently `dirt/index.html` → `dirt/demo.js`. The root `index.html` still boots
+the old prototype through `core/three/runtime.js`. Stage 2 promotes `dirt` into `src/` with the target
+architecture, switches the root entry to it, and archives `core/` + the old prototype.
 
-`CTA_URL` is intentionally unknown for now. It will be a build-time env value in Stage 5;
-MRAID release builds must fail when it is missing.
+Every item must leave the repository type-checkable and buildable. `dirt/` stays as a reference until
+the new app renders, then it is removed in T2.7. Visual behavior must stay equivalent: idle camera,
+wash gesture, 50% turn, tune stages, launch, CTA; only structure and types change.
 
 ## Checklist
 
-- [x] **T1.1 — Remove Phaser runtime and dependency**
-  - Remove `phaser` from `package.json` and `package-lock.json` (`npm uninstall phaser`).
-  - Delete `core/phaser/runtime.js` and `core/phaser/data-images.js` (and the `core/phaser/` folder).
-  - Remove the Phaser comment from `index.html` (line ~79) and any dead references.
-  - Keep `core/picture.js` for now; only remove the unused `hidePhaserHud` helper if it becomes unused.
-  - Acceptance: `grep -ri phaser --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.versions` returns nothing except historical docs if intentionally kept; `npm run build` succeeds.
-  - Commit: `refactor: remove phaser runtime and dependency`
+- [ ] **T2.1 — Add TypeScript/Vitest/ESLint/Prettier tooling**
+  - Install dev deps: `typescript`, `vitest`, `@types/node`, `eslint`, `@eslint/js`, `typescript-eslint`, `prettier`.
+  - Add `tsconfig.json` (`strict`, `noEmit`, `allowJs: true` during migration, `checkJs: false`).
+  - Add `vitest.config.ts` (node environment, `tests/unit/**/*.test.ts`).
+  - Add `eslint.config.js` scoped to `src/**/*.ts`, `tests/**/*.ts`, `scripts/**/*.mjs` (do not lint legacy JS yet).
+  - Add `.prettierrc.json`, `.prettierignore` (ignore `core/`, `dirt/`, `art/`, `public/`, `dist/`, `.versions/`).
+  - Add `src/types.ts` with `Stage`, `AdPort`, `AdNetworkId`, `AppContext` contracts.
+  - Scripts: `typecheck`, `test`, `lint`, `format`, `check`.
+  - Acceptance: `npm run typecheck`, `npm run test`, `npm run lint` pass; `npm run build` still builds the root prototype.
+  - Commit: `build: add typescript and quality tooling`
 
-- [x] **T1.2 — Remove unused multiplayer dependencies**
-  - `npm uninstall @colyseus/sdk @colyseus/core @colyseus/ws-transport`.
-  - Do not remove `@dimforge/rapier3d-compat` yet: `core/physics.js` still imports it and `core/` is archived in Stage 2.
-  - Acceptance: no `colyseus` imports outside `node_modules`; `npm run build` succeeds.
-  - Commit: `chore: drop unused colyseus dependencies`
+- [ ] **T2.2 — Add app shell: config, content, renderer, loop, camera, assets, error boundary**
+  - `src/config.ts`: timings, camera poses, quality steps, budgets, CTA placeholder.
+  - `src/content.ts`: RU strings from `text/ru.json`; typed keys.
+  - `src/core/renderer.ts`: WebGLRenderer, DPR cap, resize, context-loss fallback.
+  - `src/core/loop.ts`: one rAF, delta clamp, pause/resume, visibility.
+  - `src/core/camera-rig.ts`: orbit poses, look targets, tweening, reduced motion.
+  - `src/core/assets.ts`: GLB load from embedded script or relative URL; cache; dispose.
+  - `src/core/events.ts`: debug-only local events (no network).
+  - `src/main.ts` + `src/app.ts`: minimal bootstrap that renders an empty scene and calls `dispose`.
+  - Acceptance: `npm run typecheck`; temporary `index.html` still boots old app; no regression.
+  - Commit: `feat(core): add app shell and renderer foundation`
 
-- [x] **T1.3 — Move source-only model files out of `public/`**
-  - Create `art/source/`.
-  - `git mv public/models/coupe.glb art/source/coupe.glb`.
-  - `git mv public/models/coupe.quad.json art/source/coupe.quad.json`.
-  - Update `dirt/prepare-coupe.py` to read `art/source/coupe.glb` and write
-    `public/models/coupe-game.glb` relative to the project root.
-  - Update `dirt/README.md` if it mentions the old source path.
-  - Keep `public/models/coupe-game.glb` as the runtime model.
-  - Acceptance: `public/models/` contains only the runtime GLB; `prepare-coupe.py` paths resolve from
-    the project root; `npm run build` succeeds; no runtime code references `public/models/coupe.glb`.
-  - Commit: `chore(assets): move source model out of public`
+- [ ] **T2.3 — Migrate primitives, car, garage entities to `src/entities/`**
+  - `src/entities/primitives.ts` from `src/car.js` (`box`, `mesh`, `material`, `group`, `loft`, `panel` helpers only).
+  - `src/entities/car.ts` from `dirt/hero.js`: GLB nodes, wheel pivots, damage restore, `install`, `onMount`, `roll`.
+  - `src/entities/garage.ts` from `dirt/garage.js`: merged static geometry, gate, shadow, open.
+  - Update `dirt/hero.js` and `dirt/garage.js` imports to the new TS modules so the reference app still runs.
+  - Acceptance: `npm run typecheck`; `npm run build` still passes; `dirt` dev page imports resolve.
+  - Commit: `refactor(entities): move car garage and primitives to src`
 
-- [x] **T1.4 — Add Stage 1 verification record**
-  - Write `docs/stage-1-verification.md` with:
-    - `npm ls --depth=0` output (no Phaser / Colyseus),
-    - `grep` result for Phaser,
-    - `npm run build` result and output size,
-    - list of files moved/deleted.
-  - Acceptance: record matches the actual commands run.
-  - Commit: `docs: record stage 1 cleanup verification`
+- [ ] **T2.4 — Migrate wash system to `src/stages/wash/`**
+  - `atlas.ts`, `surface-dirt.ts`, `view-wash.ts`, `washer.ts`, `wash-fx.ts` from `dirt/`.
+  - `wash-meter.ts` as a UI component under `src/ui/`.
+  - Keep algorithms and constants; add explicit types for public methods and dispose/reset.
+  - Update `dirt/demo.js` imports to the new modules so the reference app still runs.
+  - Acceptance: `npm run typecheck`; `npm run build`; wash modules have no `any` in public API.
+  - Commit: `refactor(wash): move wash system to typed modules`
+
+- [ ] **T2.5 — Migrate tune, finale, audio, and UI**
+  - `src/stages/tune/`, `src/stages/finale/`, `src/audio/`, `src/ui/hud.ts`, `src/ui/part-art.ts`.
+  - Replace DOM-id lookups with injected UI root/refs.
+  - Move CSS from `dirt/*.css` into `src/ui/styles.css` (tokens + components).
+  - No Russian strings outside `content.ts` / `text/ru.json`.
+  - Acceptance: `npm run typecheck`; all UI strings come from content; `dirt` reference still runs.
+  - Commit: `refactor(ui): move tune finale audio and hud`
+
+- [ ] **T2.6 — Wire FSM + app; switch root entry to the new playable**
+  - `src/stages/types.ts`, FSM reducer, guards, event names.
+  - `src/app.ts` composition: renderer, camera, car, garage, wash, tune, finale, audio, UI.
+  - New root `index.html` from `dirt/index.html`: `ad.orientation`, loader, `#ui`, `main`, inline SVG jet, module entry `/src/main.ts`.
+  - `vite.config.js`: remove `three/webgpu` alias and `core` plugin imports; keep relative base; add `server`/`build` settings.
+  - Keep preview adapter only; production adapters in Stage 3.
+  - Acceptance: `npm run dev` renders the playable; `npm run build` succeeds; manual smoke: idle → tap → wash → 50% → turn → back → tune ×3 → launch → CTA placeholder.
+  - Commit: `feat(app): wire playable fsm and switch root entry`
+
+- [ ] **T2.7 — Archive old runtime/prototype; remove `dirt` shell**
+  - `git mv core legacy/core`; `git mv src/game.js legacy/prototype/game.js`; `git mv src/hud.css legacy/prototype/hud.css`.
+  - Remove `dirt/` after verifying all imports moved; remove `dirt/vite.config.js`, `dirt/build-standalone.mjs`, `dirt/index.html`, `dirt/*.js`, `dirt/*.css`, `dirt/README.md` (keep a short note in `docs/`).
+  - Remove `@dimforge/rapier3d-compat` (only `legacy/core/physics.js` uses it; document that legacy is not built).
+  - Remove `core`/`dirt` from Vite config and `package.json` scripts; one entry only.
+  - Acceptance: `npm run build` uses only `src/`; no imports from `dirt/` or `core/`; `grep` clean.
+  - Commit: `refactor: archive meshy runtime and old prototype`
+
+- [ ] **T2.8 — Stage 2 verification record**
+  - `docs/stage-2-verification.md`: file tree, `npm run check`, build output, manual smoke checklist, known gaps (adapters in Stage 3, asset optimization in Stage 4).
+  - Archive `task.md` to `tasks/phase-2.md`.
+  - Commit: `docs: record stage 2 promotion and architecture`
 
 ## Verification commands
 
 ```bash
-npm ls --depth=0
-grep -ri phaser --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.versions .
-grep -ri colyseus --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.versions .
+npm run typecheck
+npm run test
+npm run lint
 npm run build
-du -sh dist
+# manual smoke: npm run dev, open the page, play through
 ```
 
 ## Notes / risks
 
-- The root prototype still uses `core/three/runtime.js`; do not delete `src/game.js` or `core/` here.
-- `core/physics.js` keeps the Rapier import until Stage 2 archives `core/`.
-- If `npm uninstall` needs the network and fails, stop and report the exact error.
-- Do not touch `public/models/coupe-game.glb`; it is the runtime asset.
+- Keep `dirt/` runnable until T2.6/T2.7. Do not delete it early.
+- Do not change visual constants during migration unless a type requires a small adapter.
+- `core/` may still be imported by the old root entry until T2.6; archive only after the new entry works.
+- If a module cannot be typed without changing behavior, stop and record the exact blocker in `task.md`.
