@@ -1,27 +1,24 @@
-import { BufferGeometry, DataTexture, Float32BufferAttribute, Triangle, Vector3 } from "three";
-import type { BufferAttribute, InterleavedBufferAttribute } from "three";
+import {
+  BufferGeometry,
+  Float32BufferAttribute,
+  NearestFilter,
+  NoColorSpace,
+  TextureLoader,
+  Triangle,
+  Vector3,
+} from "three";
+import type { BufferAttribute, InterleavedBufferAttribute, Texture } from "three";
 
 interface Face {
   a: number[][];
   v: number[][];
   det: number;
-  area: number;
   pad: number[];
-  pixels: number;
-}
-
-export interface Seam {
-  point: number[];
-  a: number[];
-  b: number[];
 }
 
 export interface Atlas {
   unwrap: BufferGeometry;
-  coverage: DataTexture;
-  seams: Seam[];
-  triangles: number;
-  occupied: number;
+  coverage: Texture;
 }
 
 const cross = (a: number[], b: number[], c: number[]): number =>
@@ -34,11 +31,35 @@ const xyz = (a: BufferAttribute | InterleavedBufferAttribute, index: number): nu
   a.getZ(index),
 ];
 
-// Raster coverage represents actual local-space surface area, not area in the UV image.
+/** Load the offline-baked coverage (scripts/bake-atlas.py). Packed16 area weights are raw data. */
+export async function loadAtlasCoverage(): Promise<Texture> {
+  const candidates = [
+    new URL("models/coupe-atlas.png", document.baseURI),
+    new URL("../models/coupe-atlas.png", document.baseURI),
+  ];
+  for (const url of candidates) {
+    try {
+      const coverage = await new TextureLoader().loadAsync(url.href);
+      coverage.flipY = false;
+      coverage.colorSpace = NoColorSpace;
+      coverage.minFilter = NearestFilter;
+      coverage.magFilter = NearestFilter;
+      coverage.generateMipmaps = false;
+      coverage.needsUpdate = true;
+      return coverage;
+    } catch {
+      // Try the fallback location.
+    }
+  }
+  throw new Error("Failed to load baked wash atlas coverage (coupe-atlas.png).");
+}
+
+// Coverage is baked offline; only the padded unwrap geometry is generated at runtime.
 export function buildAtlas(
   geometry: BufferGeometry,
   channel: "uv" | "uv1",
   size: number,
+  coverage: Texture,
   pad = 2,
   allowSubtexel = false,
 ): Atlas {
@@ -54,7 +75,6 @@ export function buildAtlas(
   }
   const faces: Face[] = [];
   const uvEdges = new Map<string, Array<[number, number]>>();
-  const physicalEdges = new Map<string, Array<[number, number]>>();
   const add = <T>(map: Map<string, T[]>, mapKey: string, value: T): void => {
     const list = map.get(mapKey) ?? [];
     list.push(value);
@@ -83,7 +103,7 @@ export function buildAtlas(
       }
       throw new Error("Degenerate UV triangle.");
     }
-    const face: Face = { a, v, det, area, pad: [pad, pad, pad], pixels: 0 };
+    const face: Face = { a, v, det, pad: [pad, pad, pad] };
     const id = faces.push(face) - 1;
     for (let j = 0; j < 3; j++) {
       const next = (j + 1) % 3;
@@ -92,7 +112,6 @@ export function buildAtlas(
         edgeKey(key([...a[j], ...v[j]]), key([...a[next], ...v[next]])),
         [id, j],
       );
-      add(physicalEdges, edgeKey(key(v[j]), key(v[next])), [id, j]);
     }
   }
 
@@ -104,40 +123,12 @@ export function buildAtlas(
     }
   }
 
-  const claims = new Int32Array(size * size);
-  claims.fill(-1);
-  const strict = new Uint8Array(claims.length);
   const positions: number[] = [];
   const drawUV: number[] = [];
 
-  for (const [id, face] of faces.entries()) {
+  for (const face of faces) {
     const { a, v, det } = face;
     const sign = Math.sign(det);
-    const min = (axis: number) => Math.max(0, Math.floor(Math.min(...a.map((point) => point[axis]))));
-    const max = (axis: number) => Math.min(size - 1, Math.ceil(Math.max(...a.map((point) => point[axis]))));
-    for (let y = min(1); y <= max(1); y++) {
-      for (let x = min(0); x <= max(0); x++) {
-        const q = [x + 0.5, y + 0.5];
-        const d = a.map((u, j) => sign * cross(u, a[(j + 1) % 3], q));
-        if (d.some((value) => value < -1e-7)) {
-          continue;
-        }
-        const loc = y * size + x;
-        const inner = d.every((value) => value > 1e-7);
-        if (claims[loc] >= 0) {
-          if (strict[loc] && inner) {
-            throw new Error(`Overlapping UV triangles at texel ${x},${y}.`);
-          }
-          if (!inner || strict[loc]) {
-            continue;
-          }
-          faces[claims[loc]].pixels--;
-        }
-        claims[loc] = id;
-        strict[loc] = inner ? 1 : 0;
-        face.pixels++;
-      }
-    }
 
     // Offset only chart borders. Extrapolated barycentrics keep the 3D field continuous up to each border.
     const lines = a.map((q, j) => {
@@ -172,57 +163,13 @@ export function buildAtlas(
     }
   }
 
-  if (!faces.length || !claims.some((value) => value >= 0)) {
+  if (!faces.length) {
     throw new Error("Empty UV coverage.");
   }
-  if (!allowSubtexel && faces.some((face) => !face.pixels)) {
-    throw new Error("Some UV triangles have no covered texels; repack or increase atlas resolution.");
-  }
-
-  const maxDensity = faces.reduce(
-    (max, face) => (face.pixels ? Math.max(max, face.area / face.pixels) : max),
-    0,
-  );
-  const bytes = new Uint8Array(size * size * 4);
-  for (let i = 0; i < claims.length; i++) {
-    if (claims[i] < 0) {
-      continue;
-    }
-    const face = faces[claims[i]];
-    const weight = Math.round(65535 * (face.area / face.pixels) / maxDensity);
-    bytes[i * 4] = weight >> 8;
-    bytes[i * 4 + 1] = weight & 255;
-    bytes[i * 4 + 3] = 255;
-  }
-  const coverage = new DataTexture(bytes, size, size);
-  coverage.needsUpdate = true;
 
   const unwrap = new BufferGeometry();
   unwrap.setAttribute("position", new Float32BufferAttribute(positions, 3));
   unwrap.setAttribute("uv", new Float32BufferAttribute(drawUV, 2));
-  const seams: Seam[] = [];
-  for (const refs of physicalEdges.values()) {
-    if (refs.length !== 2) {
-      continue;
-    }
-    const [[i, j], [k, l]] = refs;
-    const mid = (face: Face, edge: number): number[] =>
-      face.a[edge].map((x, c) => (x + face.a[(edge + 1) % 3][c]) * 0.5 / size);
-    const a = mid(faces[i], j);
-    const b = mid(faces[k], l);
-    if (Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6) {
-      continue;
-    }
-    const face = faces[i];
-    const point = face.v[j].map((x, c) => (x + face.v[(j + 1) % 3][c]) * 0.5);
-    seams.push({ point, a, b });
-  }
 
-  return {
-    unwrap,
-    coverage,
-    seams,
-    triangles: faces.length,
-    occupied: claims.reduce((count, value) => count + (value >= 0 ? 1 : 0), 0),
-  };
+  return { unwrap, coverage };
 }

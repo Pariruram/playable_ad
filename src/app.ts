@@ -24,6 +24,7 @@ import { makeGarage } from "./entities/garage";
 import { createFinale } from "./stages/finale/finale";
 import { createTunePanel } from "./stages/tune/tune-panel";
 import { createWashFx } from "./stages/wash/wash-fx";
+import { loadAtlasCoverage } from "./stages/wash/atlas";
 import { createSurfaceDirt, makeDirtTextures } from "./stages/wash/surface-dirt";
 import { createViewWash } from "./stages/wash/view-wash";
 import { createHud } from "./ui/hud";
@@ -85,11 +86,13 @@ export async function createApp(): Promise<App> {
 
   const garage = makeGarage(scene);
   const hero = await createHero(scene);
+  const atlasCoverage = await loadAtlasCoverage();
   const dirtTextures = makeDirtTextures();
   const dirt = createSurfaceDirt({
     renderer,
     mesh: hero.body,
     uvChannel: "uv1",
+    coverage: atlasCoverage,
     atlasPad: 1.4,
     allowSubtexel: true,
     ...dirtTextures,

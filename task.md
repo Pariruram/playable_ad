@@ -54,7 +54,7 @@ Order is deliberate: loop → camera → atlas. Each item must keep the playable
     `coupe-game.glb` still builds/loads.
   - Commit: `build(assets): bake wash atlas coverage`
 
-- [ ] **T3.5.4 — Runtime atlas loader; remove coverage rasterizer**
+- [x] **T3.5.4 — Runtime atlas loader; remove coverage rasterizer**
   - `src/stages/wash/atlas.ts`: load `coupe-atlas.png` with `TextureLoader`
     (`flipY=false`, `colorSpace=NoColorSpace`, `NearestFilter`) and keep unwrap generation from
     `uv1`. Remove only the coverage rasterization/claims block and unused `seams` output.

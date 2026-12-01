@@ -137,6 +137,7 @@ export interface SurfaceDirtOptions {
   renderer: WebGLRenderer;
   mesh: Mesh;
   uvChannel?: "uv" | "uv1";
+  coverage: Texture;
   dirtMap: DataTexture;
   grungeMap: DataTexture;
   onProgress?: (value: number) => void;
@@ -164,6 +165,7 @@ export function createSurfaceDirt({
   renderer,
   mesh,
   uvChannel = "uv",
+  coverage,
   dirtMap,
   grungeMap,
   onProgress = () => {},
@@ -186,7 +188,7 @@ export function createSurfaceDirt({
     throw new Error("Pass an unpatched PBR material.");
   }
 
-  const atlas = buildAtlas(mesh.geometry, uvChannel, size, atlasPad, allowSubtexel);
+  const atlas = buildAtlas(mesh.geometry, uvChannel, size, coverage, atlasPad, allowSubtexel);
   const targetMask = target(size, RedFormat, LinearFilter);
   const small = target(SMALL, RGBAFormat);
   const pixel = target(1, RGBAFormat);
