@@ -38,28 +38,32 @@ Order is deliberate: loop → camera → atlas. Each item must keep the playable
   - Acceptance: no custom `Tween`; full flow visually equivalent; typecheck/test/lint/build.
   - Commit: `refactor(camera): use animation mixer and curve`
 
-- [ ] **T3.5.3 — Offline atlas bake: coverage + unwrap measurement**
-  - Extend `scripts/prepare-coupe.py` (xatlas already used) to write:
-    - `public/models/coupe-atlas.png` coverage texture (512², same packed area semantics as
-      `buildAtlas`),
-    - `public/models/coupe-atlas.json` with seams/metadata,
-    - unwrap geometry only if it fits budget.
-  - Measure baked unwrap size. Current reference: 7,646 body triangles → 22,938 vertices × 20 B
-    ≈ 458 KB raw. **Stop and ask** if it cannot be compressed under the agreed budget.
+- [ ] **T3.5.3 — Coverage-only offline atlas bake**
+  - Add `scripts/bake-atlas.py` (Python 3.11 + numpy + Pillow, both installed) that:
+    - reads `public/models/coupe-game.glb` directly (no trimesh/xatlas/.pydeps),
+    - applies the exact hood/fender damage from `src/entities/car.ts` to body positions,
+    - rasterizes 512² RGBA coverage with packed16 area in RG (same semantics as `buildAtlas`),
+    - writes `public/models/coupe-atlas.png` and `coupe-atlas.json`
+      (`size`, `pad`, `triangles`, `occupied`, `maxDensity`, UV1 params).
+  - Do **not** bake unwrap: 22,938 vertices × 20 B = 458,760 B raw; zlib 306,032 B; quantized
+    171,953 B — too large for Meta single HTML. Runtime unwrap stays.
+  - Add `npm run assets:atlas` → `python scripts/bake-atlas.py`.
   - Do not change runtime yet; this item is the asset pipeline + measurement.
-  - Acceptance: script runs from project root; outputs are deterministic; size report recorded in
-    `docs/stage-3.5-atlas.md`; `coupe-game.glb` still builds/loads.
-  - Commit: `build(assets): bake wash atlas coverage and measure unwrap`
+  - Acceptance: script runs from project root; outputs deterministic; metadata matches current atlas
+    (occupied ≈ 79,766, triangles 7,646); `docs/stage-3.5-atlas.md` records size/measurements;
+    `coupe-game.glb` still builds/loads.
+  - Commit: `build(assets): bake wash atlas coverage`
 
-- [ ] **T3.5.4 — Runtime atlas loader; delete runtime rasterizer**
-  - Replace the rasterization in `src/stages/wash/atlas.ts` with loading the baked `DataTexture` and
-    (if approved) baked unwrap `BufferGeometry`.
-  - `surface-dirt.ts` / `view-wash.ts` keep their public contracts; only the atlas source changes.
-  - If T3.5.3 showed the unwrap is too large, keep runtime unwrap generation and load only coverage;
-    document the decision.
-  - Acceptance: no rasterization loops in runtime atlas; wash visuals identical; typecheck/test/lint/
-    build; dev smoke wash front/back.
-  - Commit: `refactor(wash): load baked atlas without runtime rasterizer`
+- [ ] **T3.5.4 — Runtime atlas loader; remove coverage rasterizer**
+  - `src/stages/wash/atlas.ts`: load `coupe-atlas.png` with `TextureLoader`
+    (`flipY=false`, `colorSpace=NoColorSpace`, `NearestFilter`) and keep unwrap generation from
+    `uv1`. Remove only the coverage rasterization/claims block and unused `seams` output.
+  - `createSurfaceDirt` receives the baked coverage texture; `surface-dirt.ts` / `view-wash.ts`
+    public contracts stay stable.
+  - Keep the damaged-position assumption: the bake already matches `createHero` damage.
+  - Acceptance: no coverage rasterization loops in runtime; wash visuals and `measure()` behavior
+    identical; typecheck/test/lint/build; dev smoke wash front/back.
+  - Commit: `refactor(wash): load baked atlas coverage`
 
 - [ ] **T3.5.5 — Stage 3.5 verification**
   - `docs/stage-3.5-verification.md`: before/after bundle size, atlas size, startup timing, full-flow

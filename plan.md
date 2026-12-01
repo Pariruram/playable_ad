@@ -150,20 +150,35 @@ efficient code just to say “three.js”.
 - Delete the custom tween from `src/core/camera-rig.ts`; `finale` keeps direct camera control.
 - DoD: no `Tween` class; pose transitions match the current visuals.
 
-### 3.5.3 Atlas → offline bake
+### 3.5.3 Atlas → offline coverage bake (coverage-only)
 
-- `scripts/prepare-coupe.py` (xatlas already used) bakes:
-  - coverage texture (surface area per texel),
-  - seams for debug,
-  - unwrap geometry only if it fits the Meta budget.
-- Runtime `src/stages/wash/atlas.ts` becomes a loader (`DataTexture` + `BufferGeometry`), not a
-  rasterizer.
-- Hard stop: the current unwrap is ~22,938 vertices × 20 bytes ≈ 458 KB raw. If the baked unwrap
-  cannot be compressed under the agreed budget, stop and ask: quantize/compress it, or bake coverage
-  only and keep runtime unwrap generation.
-- DoD: no rasterization loops in runtime atlas; wash visuals identical; size/startup measured.
+- Add `scripts/bake-atlas.py` (Python 3.11 + numpy + Pillow, both available) that reads the runtime
+  `public/models/coupe-game.glb`, applies the same hood/fender damage as `src/entities/car.ts`, and
+  writes:
+  - `public/models/coupe-atlas.png` — 512² RGBA coverage (packed16 area in RG, same semantics as
+    the current `buildAtlas`),
+  - `public/models/coupe-atlas.json` — `size`, `pad`, `triangles`, `occupied`, `maxDensity`,
+    UV1 generation params. Seams are debug-only and not shipped.
+- Do **not** extend `prepare-coupe.py` for this: it needs trimesh/shapely/xatlas, which are not
+  installed and `.pydeps` is absent. The new script uses only numpy/Pillow.
+- Measured coverage PNG: **80,679 B**; base64 ≈ 107.6 KB.
+- **Do not bake unwrap**: 22,938 vertices × 20 B = 458,760 B raw, zlib 306,032 B, quantized 171,953 B;
+  inline it pushes the single HTML to ~1.85 MB before JS. Keep runtime unwrap generation.
+- Add `npm run assets:atlas` → `python scripts/bake-atlas.py`.
+- DoD: deterministic PNG/JSON; metadata matches current atlas (occupied ≈ 79,766, triangles 7,646);
+  `coupe-game.glb` untouched and still loads.
 
-### 3.5.4 Deliberately not replaced
+### 3.5.4 Atlas → runtime loader
+
+- Runtime `src/stages/wash/atlas.ts` loads `coupe-atlas.png` with `TextureLoader`
+  (`flipY = false`, `colorSpace = NoColorSpace`, nearest filtering) and keeps unwrap generation from
+  `uv1`; remove the coverage rasterization/claims block and the unused `seams` output.
+- `createSurfaceDirt` receives the baked coverage texture; `surface-dirt` / `view-wash` public
+  contracts stay stable.
+- DoD: no coverage rasterization in runtime; wash visuals and `measure()` behavior identical; size/
+  startup measured.
+
+### 3.5.5 Deliberately not replaced
 
 - `surface-dirt.ts`: no three.js dirt-brush API; `ShaderMaterial` + `onBeforeCompile` is the native
   extension point.
@@ -251,8 +266,13 @@ Detailed per-stage tasks live in `task.md` while the stage is active, and are ar
 - `core/` removal: archived in `legacy/` first; do not delete until the new app passes QA.
 - `AnimationMixer` adds roughly 20–30 KB. Measure the final bundle; if the Meta single-file budget is
   at risk, stop and decide.
-- The baked atlas unwrap may be ~458 KB raw. If compression cannot bring it under budget, stop and
-  choose: coverage-only bake + runtime unwrap, or a quantized unwrap format.
+- Atlas bake is **coverage-only**. A baked unwrap is 458,760 B raw / 306,032 B zlib / 171,953 B
+  quantized and would push the current single HTML to ~1.85 MB before JS. Runtime unwrap stays.
+- Coverage bake must use the **damaged** body positions (same hood/fender formulas as
+  `src/entities/car.ts`), otherwise progress weights shift. The bake script must match JS rounding
+  (`Math.round` semantics, packed16 R=high/G=low) bit-for-bit on a fixture.
+- `prepare-coupe.py` still needs trimesh/shapely/xatlas and `.pydeps` is absent. Do not block the
+  coverage bake on it; keep it as the source-model pipeline only.
 - Implementation subagents use `opencode/hy4-flash-free`; their outputs must be reviewed and committed
   one task item at a time.
 
