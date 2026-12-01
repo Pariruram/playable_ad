@@ -11,13 +11,14 @@ import {
   Vector3,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { AD, CAMERA, TIMING } from "./config";
+import { AD, CAMERA, QUALITY, TIMING } from "./config";
 import { createAdBridge } from "./ad/bridge";
 import { createLifecycle } from "./ad/lifecycle";
 import { createAudio } from "./audio/audio";
 import { createCameraRig } from "./core/camera-rig";
 import { createFlow } from "./core/fsm";
 import { createLoop } from "./core/loop";
+import { createQualityController } from "./core/quality";
 import { createRenderer } from "./core/renderer";
 import { createHero } from "./entities/car";
 import { makeGarage } from "./entities/garage";
@@ -124,6 +125,9 @@ export async function createApp(): Promise<App> {
   let lastScore = 0;
   let side = 0;
   let restored = false;
+  // Adaptive pixel ratio: discrete level into QUALITY.pixelRatios (0 = highest quality).
+  let pixelLevel = 0;
+  const quality = createQualityController(QUALITY.pixelRatios.length);
   let tunePose: TunePose | null = null;
   let active: number | null = null;
   let prevScreen: [number, number] | null = null;
@@ -431,12 +435,29 @@ export async function createApp(): Promise<App> {
     },
   });
 
-  const resize = () => {
-    rendererHandle.resize();
-    rig.setViewport(
+  function viewport(): [number, number] {
+    return [
       document.documentElement.clientWidth || globalThis.innerWidth,
       document.documentElement.clientHeight || globalThis.innerHeight,
-    );
+    ];
+  }
+
+  /** Hard cap: never render above the device ratio or `QUALITY.maxDpr`. */
+  function pixelCap(): number {
+    return Math.min(globalThis.devicePixelRatio || 1, QUALITY.maxDpr);
+  }
+
+  /** Effective pixel ratio for the current adaptive level. */
+  function currentPixelRatio(): number {
+    return Math.min(QUALITY.pixelRatios[pixelLevel], pixelCap());
+  }
+
+  const resize = () => {
+    // Re-apply renderer pixel ratio + size and camera viewport on any change.
+    rendererHandle.setPixelRatio(currentPixelRatio());
+    rendererHandle.resize();
+    const [width, height] = viewport();
+    rig.setViewport(width, height);
     if (flow.state === "front" || flow.state === "back") {
       needsRead = true;
     }
@@ -536,8 +557,17 @@ export async function createApp(): Promise<App> {
     );
     finale.update(time);
 
+    // Whole-frame stats: reset once, then main scene + washer overlay accumulate.
+    renderer.info.reset();
     renderer.render(scene, camera);
     fx.render(renderer);
+
+    // Adaptive pixel ratio from measured frame time `dt` (seconds -> ms).
+    const nextLevel = quality.sample(dt * 1000);
+    if (nextLevel !== pixelLevel) {
+      pixelLevel = nextLevel;
+      resize(); // re-apply renderer size + camera viewport; no extra render pass
+    }
 
     if (firstFrame) {
       firstFrame = false;
@@ -570,6 +600,10 @@ export async function createApp(): Promise<App> {
         viewable: ad.isViewable(),
         trackerVisible: !hud.tracker.hidden,
         turnVisible: !hud.turn.hidden,
+        // Perf evidence (renderer.info); pixelRatio reflects adaptive DPR.
+        drawCalls: renderer.info.render.calls,
+        triangles: renderer.info.render.triangles,
+        pixelRatio: rendererHandle.getPixelRatio(),
       }),
       score: () => readScore(),
       cta: () => ad.openStore(),
@@ -587,6 +621,14 @@ export async function createApp(): Promise<App> {
         return readScore();
       },
     };
+  }
+
+  // Precompile shaders for everything constructed above before the first frame.
+  // Never block boot on this: a compile failure just skips precompilation.
+  try {
+    await renderer.compileAsync(scene, camera);
+  } catch (error) {
+    console.warn("renderer.compileAsync failed; continuing without shader precompile.", error);
   }
 
   let disposed = false;

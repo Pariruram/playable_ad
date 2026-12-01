@@ -4,8 +4,17 @@ import { QUALITY } from "../config";
 export interface RendererHandle {
   readonly renderer: WebGLRenderer;
   resize(): void;
+  /** Set renderer pixel ratio; clamped to `min(devicePixelRatio, QUALITY.maxDpr)`. Re-applies size. */
+  setPixelRatio(ratio: number): void;
+  /** Current effective renderer pixel ratio. */
+  getPixelRatio(): number;
   onContextLost(listener: () => void): () => void;
   dispose(): void;
+}
+
+/** Hard cap: never render above the device ratio or `QUALITY.maxDpr`. */
+function pixelRatioCap(): number {
+  return Math.min(globalThis.devicePixelRatio || 1, QUALITY.maxDpr);
 }
 
 export function createRenderer(): RendererHandle {
@@ -19,7 +28,9 @@ export function createRenderer(): RendererHandle {
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
-  renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, QUALITY.maxDpr));
+  renderer.setPixelRatio(pixelRatioCap());
+  // Frame stats are reset manually per frame so `renderer.info` reports totals for the whole frame.
+  renderer.info.autoReset = false;
 
   const canvas = renderer.domElement;
   const lostListeners = new Set<() => void>();
@@ -42,6 +53,14 @@ export function createRenderer(): RendererHandle {
   return {
     renderer,
     resize,
+    setPixelRatio(ratio: number) {
+      // Clamp to [0.01, cap]; three re-applies size on pixel-ratio change.
+      const clamped = Math.min(Math.max(Number.isFinite(ratio) ? ratio : pixelRatioCap(), 0.01), pixelRatioCap());
+      renderer.setPixelRatio(clamped);
+    },
+    getPixelRatio() {
+      return renderer.getPixelRatio();
+    },
     onContextLost(listener) {
       lostListeners.add(listener);
       return () => lostListeners.delete(listener);

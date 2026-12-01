@@ -46,7 +46,7 @@ Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B
   - Acceptance: check passes; `npm run typecheck/test/lint/build`; dev smoke of the car loads.
   - Commit: `test(assets): validate optimized runtime model`
 
-- [ ] **T4.3 — Shader precompile + adaptive DPR**
+- [x] **T4.3 — Shader precompile + adaptive DPR**
   - Before the first frame, `await renderer.compileAsync(scene, camera)`; keep the loader until the
     first rendered frame.
   - Add a small quality controller: start at pixel ratio 1.65, step down 1.35 → 1.15 → 1.0 when the
