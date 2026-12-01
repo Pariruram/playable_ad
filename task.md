@@ -36,7 +36,7 @@ Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B
     `docs/stage-4-assets.md` records before/after sizes and texture dimensions.
   - Commit: `build(assets): optimize runtime coupe model`
 
-- [ ] **T4.2 — Runtime validation for the optimized GLB**
+- [x] **T4.2 — Runtime validation for the optimized GLB**
   - Add a small Node or Vitest check that parses the optimized GLB and asserts:
     body/tire/rim names, `TEXCOORD_1`, tire extras, embedded images, triangle count.
   - Ensure `GLTFLoader` still loads it and `createHero` finds `body` + `uv1`.
