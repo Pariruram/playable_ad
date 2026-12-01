@@ -31,7 +31,7 @@ MRAID release builds must fail when it is missing.
   - Acceptance: no `colyseus` imports outside `node_modules`; `npm run build` succeeds.
   - Commit: `chore: drop unused colyseus dependencies`
 
-- [ ] **T1.3 — Move source-only model files out of `public/`**
+- [x] **T1.3 — Move source-only model files out of `public/`**
   - Create `art/source/`.
   - `git mv public/models/coupe.glb art/source/coupe.glb`.
   - `git mv public/models/coupe.quad.json art/source/coupe.quad.json`.

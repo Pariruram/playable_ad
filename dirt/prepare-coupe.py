@@ -10,8 +10,8 @@ from PIL import Image
 sys.path.insert(0,str(Path('.pydeps').resolve()))
 import xatlas
 
-source=Path('car-tuning/public/models/coupe.glb')
-output=Path('car-tuning/public/models/coupe-game.glb')
+source=Path('art/source/coupe.glb')
+output=Path('public/models/coupe-game.glb')
 b=source.read_bytes(); jlen=struct.unpack_from('<I',b,12)[0]; j=json.loads(b[20:20+jlen]); raw=b[28+jlen:]
 def buffer(i):
     v=j['bufferViews'][i]; s=v.get('byteOffset',0); return raw[s:s+v['byteLength']]
