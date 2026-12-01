@@ -29,7 +29,7 @@ wash gesture, 50% turn, tune stages, launch, CTA; only structure and types chang
   - Acceptance: `npm run typecheck`, `npm run test`, `npm run lint` pass; `npm run build` still builds the root prototype.
   - Commit: `build: add typescript and quality tooling`
 
-- [ ] **T2.2 — Add app shell: config, content, renderer, loop, camera, assets, error boundary**
+- [x] **T2.2 — Add app shell: config, content, renderer, loop, camera, assets, error boundary**
   - `src/config.ts`: timings, camera poses, quality steps, budgets, CTA placeholder.
   - `src/content.ts`: RU strings from `text/ru.json`; typed keys.
   - `src/core/renderer.ts`: WebGLRenderer, DPR cap, resize, context-loss fallback.
