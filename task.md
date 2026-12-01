@@ -18,7 +18,7 @@ Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B
 
 ## Checklist
 
-- [ ] **T4.1 — Asset optimization pipeline + optimized GLB**
+- [x] **T4.1 — Asset optimization pipeline + optimized GLB**
   - Add a reproducible Node pipeline (prefer `@gltf-transform/core` + `functions` + `sharp`;
     `gltf-transform` CLI is acceptable) under `scripts/`.
   - Optimize `public/models/coupe-game.glb` to **≤800 KB**:
