@@ -25,7 +25,7 @@ MRAID release builds must fail when it is missing.
   - Acceptance: `grep -ri phaser --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.versions` returns nothing except historical docs if intentionally kept; `npm run build` succeeds.
   - Commit: `refactor: remove phaser runtime and dependency`
 
-- [ ] **T1.2 — Remove unused multiplayer dependencies**
+- [x] **T1.2 — Remove unused multiplayer dependencies**
   - `npm uninstall @colyseus/sdk @colyseus/core @colyseus/ws-transport`.
   - Do not remove `@dimforge/rapier3d-compat` yet: `core/physics.js` still imports it and `core/` is archived in Stage 2.
   - Acceptance: no `colyseus` imports outside `node_modules`; `npm run build` succeeds.
