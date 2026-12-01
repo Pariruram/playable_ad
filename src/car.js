@@ -1,9 +1,6 @@
 import * as T from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-export const material=(color,roughness=.7,metalness=0)=>new T.MeshStandardMaterial({color,roughness,metalness});
-export const mesh=(p,g,m,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o;};
-export const box=(p,m,w,h,d,x,y,z,r=0)=>mesh(p,r?new RoundedBoxGeometry(w,h,d,2,r):new T.BoxGeometry(w,h,d),m,x,y,z);
-export const group=(p,x=0,y=0,z=0)=>{const o=new T.Group();o.position.set(x,y,z);p.add(o);return o;};
+import { material, mesh, box, group } from './entities/primitives';
+export { material, mesh, box, group };
 const tire=material('#161821'), dark=material('#141d28'), glass=material('#14364e',.19,.3), trim=material('#354a5d',.33,.42);
 const glow=(color)=>new T.MeshBasicMaterial({color});
 const cyan=glow('#87dbf1'), red=glow('#ff492e');

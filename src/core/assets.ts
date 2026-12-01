@@ -25,11 +25,17 @@ async function loadCarBuffer(): Promise<ArrayBuffer> {
       embedded.byteOffset + embedded.byteLength,
     ) as ArrayBuffer;
   }
-  const response = await fetch(new URL("models/coupe-game.glb", document.baseURI));
-  if (!response.ok) {
-    throw new Error(`Car model failed: ${response.status}`);
+  const candidates = [
+    new URL("models/coupe-game.glb", document.baseURI),
+    new URL("../public/models/coupe-game.glb", document.baseURI),
+  ];
+  for (const url of candidates) {
+    const response = await fetch(url);
+    if (response.ok) {
+      return response.arrayBuffer();
+    }
   }
-  return response.arrayBuffer();
+  throw new Error("Car model failed to load.");
 }
 
 export function loadCarModel(): Promise<GLTF> {

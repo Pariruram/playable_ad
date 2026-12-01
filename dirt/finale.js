@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {box,group,mesh,material} from '../src/car.js';
+import {box,group,mesh,material} from '../src/entities/primitives';
 import './finale.css';
 
 const clamp=x=>T.MathUtils.clamp(x,0,1),smooth=x=>{const t=clamp(x);return t*t*(3-2*t);};

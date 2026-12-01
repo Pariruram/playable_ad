@@ -41,7 +41,7 @@ wash gesture, 50% turn, tune stages, launch, CTA; only structure and types chang
   - Acceptance: `npm run typecheck`; temporary `index.html` still boots old app; no regression.
   - Commit: `feat(core): add app shell and renderer foundation`
 
-- [ ] **T2.3 — Migrate primitives, car, garage entities to `src/entities/`**
+- [x] **T2.3 — Migrate primitives, car, garage entities to `src/entities/`**
   - `src/entities/primitives.ts` from `src/car.js` (`box`, `mesh`, `material`, `group`, `loft`, `panel` helpers only).
   - `src/entities/car.ts` from `dirt/hero.js`: GLB nodes, wheel pivots, damage restore, `install`, `onMount`, `roll`.
   - `src/entities/garage.ts` from `dirt/garage.js`: merged static geometry, gate, shadow, open.

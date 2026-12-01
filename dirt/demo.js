@@ -1,11 +1,11 @@
 import * as T from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import {createHero} from './hero.js';
+import {createHero} from '../src/entities/car';
 import {makeDirtTextures,createSurfaceDirt} from './surface-dirt.js';
 import {createViewWash} from './view-wash.js';
 import {createWashFx} from './wash-fx.js';
 import {createWashMeter} from './wash-meter.js';
-import {makeGarage} from './garage.js';
+import {makeGarage} from '../src/entities/garage';
 import {createTunePanel} from './tune-panel.js';
 import {createDriveAudio} from './audio/drive-audio.js';
 import {createFinale} from './finale.js';
