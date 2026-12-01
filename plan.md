@@ -124,6 +124,68 @@ idle → intro → washFront → turnPrompt → turning → washBack
 
 Guarded transitions only. Washing allowed only in `washFront`/`washBack`; picking only in tune states; CTA fires once. Pure reducer is unit-tested; stage controllers own side effects.
 
+## 3.5 Three.js native pass (before Stage 4)
+
+Principle: if `three` or `three/addons` already provides the API, use it. If it does not, either bake the
+work offline or keep a thin domain implementation with a written justification. Do not replace working,
+efficient code just to say “three.js”.
+
+### 3.5.1 Loop → native
+
+- `src/core/loop.ts`: replace the hand-written `requestAnimationFrame` loop with
+  `renderer.setAnimationLoop(...)` and `THREE.Timer` (core export in three 0.187).
+- Pause = `setAnimationLoop(null)` + `timer.reset()` on resume. Visibility/MRAID remain in
+  `src/ad/lifecycle.ts`.
+- `src/ui/wash-meter.ts` must not start its own rAF; drive its progress tween from the shared tick or
+  the Web Animations API.
+- DoD: `rg "requestAnimationFrame" src` is empty; full flow still works.
+
+### 3.5.2 Camera → AnimationMixer + curve
+
+- Scripted camera poses (intro, turn, tune stage, launch) become `AnimationClip`s:
+  `VectorKeyframeTrack(".position")` + `QuaternionKeyframeTrack(".quaternion")`, played by
+  `AnimationMixer(camera)` with `LoopOnce` / `clampWhenFinished` / `crossFade`.
+- Idle orbit uses `CatmullRomCurve3` (`getPointAt`) instead of a hand-written `sin` path.
+- `reduced-motion` still applies poses instantly.
+- Delete the custom tween from `src/core/camera-rig.ts`; `finale` keeps direct camera control.
+- DoD: no `Tween` class; pose transitions match the current visuals.
+
+### 3.5.3 Atlas → offline bake
+
+- `scripts/prepare-coupe.py` (xatlas already used) bakes:
+  - coverage texture (surface area per texel),
+  - seams for debug,
+  - unwrap geometry only if it fits the Meta budget.
+- Runtime `src/stages/wash/atlas.ts` becomes a loader (`DataTexture` + `BufferGeometry`), not a
+  rasterizer.
+- Hard stop: the current unwrap is ~22,938 vertices × 20 bytes ≈ 458 KB raw. If the baked unwrap
+  cannot be compressed under the agreed budget, stop and ask: quantize/compress it, or bake coverage
+  only and keep runtime unwrap generation.
+- DoD: no rasterization loops in runtime atlas; wash visuals identical; size/startup measured.
+
+### 3.5.4 Deliberately not replaced
+
+- `surface-dirt.ts`: no three.js dirt-brush API; `ShaderMaterial` + `onBeforeCompile` is the native
+  extension point.
+- `view-wash.ts`: already uses `WebGLRenderTarget`, `DepthTexture`, `readRenderTargetPixels`.
+- `washer.ts`, `garage.ts`, `night-road.ts`: art/level code built from three.js geometry and
+  `InstancedMesh`; no built-in equivalents.
+- `wash-fx.ts` SVG jet: UI overlay; SVG is cheaper than a 3D line. Keep unless the user asks for a
+  visual change.
+- `ui/*`, `audio/*`, `fsm.ts`, `ad/*`: not renderer-domain; three.js does not replace them.
+
+## 3.6 Subagent execution policy
+
+- Every implementation subagent uses model **`opencode/hy4-flash-free`** (“Hy4 flash Free”).
+- One writer per file at a time. Never run two subagents that edit `src/app.ts` or `package.json`
+  concurrently.
+- Each subagent reads `plan.md` and the active `task.md` first. If a requirement is unknown, it stops
+  and asks instead of inventing.
+- One `task.md` checklist item = one commit. The subagent leaves the tree clean or reports exactly
+  which files are dirty.
+- After each item: `npm run typecheck`, `npm run test`, `npm run lint`, `npm run build` (unless the item
+  is docs-only).
+
 ## 4. Network matrix
 
 | Network | Package | Cap | CTA | MRAID | Orientation |
@@ -163,6 +225,7 @@ Universal rules: no external requests (except network SDKs), no localStorage/coo
 | 1. Dead stack cleanup | Remove Phaser and unused deps; move source GLB; delete dead files; keep app runnable | `grep` finds no Phaser; `npm run build` passes; no unused deps |
 | 2. Promote `dirt` + architecture | `src/` TS modules, FSM, stages, entities, UI, one Vite entry; `core/` -> `legacy/` | `npm run dev` runs the playable; `npm run build` succeeds; old prototype not in build |
 | 3. Ad layer | AdPort + 5 adapters; CTA; lifecycle; audio gating; mute; fallback; `ad.orientation` | Each adapter calls its API once; audio stays silent until gesture; background pauses |
+| 3.5 Three.js native pass | Native loop + Timer; AnimationMixer camera; offline-baked wash atlas | No hand-written rAF/tween/atlas rasterizer in runtime; full flow unchanged; size measured |
 | 4. Assets + performance | Optimized GLB ≤800 KB; texture budget; WebGL tree-shaking; precompile; adaptive DPR; async readback | Meta single ≤1.8 MB; 60 fps; first frame target met |
 | 5. Build + audit | `build-ad.mjs`, `audit-playable.mjs`, single/zip variants, TikTok config, ZIP | One command per network; audit fails on regressions |
 | 6. Tests + docs | Vitest, Playwright, ESLint, Prettier, README, CI script | `npm run check` green; README explains build/QA |
@@ -186,6 +249,12 @@ Detailed per-stage tasks live in `task.md` while the stage is active, and are ar
 - Network specs change. Keep the matrix in `scripts/audit-playable.mjs` config and verify in network preview tools before launch.
 - WebGL2 is required (three r187). Devices without WebGL2 get a fallback CTA screen.
 - `core/` removal: archived in `legacy/` first; do not delete until the new app passes QA.
+- `AnimationMixer` adds roughly 20–30 KB. Measure the final bundle; if the Meta single-file budget is
+  at risk, stop and decide.
+- The baked atlas unwrap may be ~458 KB raw. If compression cannot bring it under budget, stop and
+  choose: coverage-only bake + runtime unwrap, or a quantized unwrap format.
+- Implementation subagents use `opencode/hy4-flash-free`; their outputs must be reviewed and committed
+  one task item at a time.
 
 ## 9. Commands (target)
 
@@ -213,3 +282,5 @@ npm run check               # lint + typecheck + unit + build + audit
 - 2026-12-02: Stage 3 complete (`ed953eb` + verification): AdPort + Google/Meta/TikTok/MRAID/preview
   adapters, CTA once, lifecycle holds, audio suspend/resume, visibility MRAID state. 8 unit tests
   green. Google exitapi/TikTok SDK injection and `CTA_URL` remain for Stage 5.
+- 2026-12-02: Stage 3.5 planned: native `setAnimationLoop` + `Timer`, `AnimationMixer` camera, offline
+  atlas bake. Implementation delegated to `opencode/hy4-flash-free` subagents, one task item per commit.

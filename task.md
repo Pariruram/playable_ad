@@ -1,66 +1,71 @@
-# Stage 3 — Ad layer
+# Stage 3.5 — Three.js native pass
 
-Active stage: **3 of 7**  
+Active stage: **3.5 of 7**  
 Plan: `plan.md`  
-Previous: Stage 2 complete (`59ffdd8`)  
+Previous: Stage 3 complete (`86cebbe`)  
+Subagent model: **`opencode/hy4-flash-free`** (“Hy4 flash Free”)  
 Rule: **one checklist item = one commit**.
 
 ## Context
 
-The playable now has one source and a working flow. Stage 3 adds the network-facing layer:
+Replace hand-written engine code with three.js-native APIs where they exist. Do **not** rewrite
+domain code that three.js does not cover (dirt shader, UV visibility scoring, procedural art, FSM,
+HUD, audio synth, ad adapters).
 
-- one `AdPort` contract;
-- adapters for Google, Meta, TikTok, MRAID (Unity/AppLovin) and preview;
-- CTA only after gameplay, exactly once;
-- MRAID viewability/lifecycle -> pause render and audio;
-- no autoplay audio; mute already exists;
-- a debug-visible network/viewability state.
-
-`CTA_URL` remains build-time `TBD`; preview may use `#`. MRAID release builds will fail later if it is
-missing. Do not add analytics or external requests.
+Order is deliberate: loop → camera → atlas. Each item must keep the playable runnable.
 
 ## Checklist
 
-- [x] **T3.1 — Ad contract, globals, preview adapter**
-  - `src/ad/bridge.ts`: `createAdBridge(network, ctaUrl): AdPort`.
-  - `src/ad/networks/preview.ts`: local preview; opens `CTA_URL` only when it is a real URL, otherwise
-    logs and does nothing.
-  - `src/ad/globals.d.ts`: types for `window.ExitApi`, `window.FbPlayableAd`, `window.mraid`,
-    `window.openAppStore`.
-  - Unit-testable pure helpers for "CTA once" and network selection.
-  - Acceptance: `npm run typecheck`, `npm run lint`, `npm run build`.
-  - Commit: `feat(ad): add ad port and preview adapter`
+- [ ] **T3.5.1 — Native render loop + Timer**
+  - `src/core/loop.ts`: remove hand-written `requestAnimationFrame` and delta math.
+  - Use `renderer.setAnimationLoop(...)` and `THREE.Timer` (`update(timestamp)`, `getDelta()`).
+  - Pause: `setAnimationLoop(null)`; resume: `timer.reset()` + restart.
+  - `src/ui/wash-meter.ts`: remove its own `requestAnimationFrame`; drive progress from the app
+    tick or WAAPI. No second loop.
+  - Keep `onPause`/`onResume` behavior used by `src/ad/lifecycle.ts`.
+  - Acceptance: `rg "requestAnimationFrame" src` empty; `npm run typecheck && npm run test &&
+    npm run lint && npm run build`; dev smoke: idle → wash → turn → tune → CTA still works.
+  - Commit: `refactor(core): use renderer animation loop and timer`
 
-- [x] **T3.2 — Google, Meta and TikTok adapters**
-  - Google: `ExitApi.exit()`; no fallback redirect.
-  - Meta: `FbPlayableAd.onCTAClick()`; no MRAID, no URL.
-  - TikTok: `window.openAppStore()`; SDK injected by the build later.
-  - Each adapter: `ready`, `isViewable`, `openStore` once, pause/resume listeners, `dispose`.
-  - Acceptance: typecheck/lint/build; adapter unit tests assert one call per CTA and no call when the
-    API is absent.
-  - Commit: `feat(ad): add google meta and tiktok adapters`
+- [ ] **T3.5.2 — Camera AnimationMixer + CatmullRomCurve3**
+  - `src/core/camera-rig.ts`: remove the custom `Tween` class/logic.
+  - Build `AnimationClip`s with `VectorKeyframeTrack(".position")` and
+    `QuaternionKeyframeTrack(".quaternion")` for intro/turn/tune/launch poses.
+  - `AnimationMixer(camera)` with `LoopOnce`, `clampWhenFinished`, `crossFade`.
+  - Idle orbit uses `CatmullRomCurve3` + `getPointAt`; `camera.lookAt(target)`.
+  - `prefers-reduced-motion` applies poses instantly.
+  - `finale` keeps direct camera control; stop/pause mixer on launch.
+  - Acceptance: no custom `Tween`; full flow visually equivalent; typecheck/test/lint/build.
+  - Commit: `refactor(camera): use animation mixer and curve`
 
-- [x] **T3.3 — MRAID adapter + lifecycle**
-  - Wait for `mraid` ready; `mraid.open(CTA_URL)`.
-  - `viewableChange` and `stateChange` -> `onPause`/`onResume`.
-  - `isViewable()` reflects MRAID when available.
-  - `src/ad/lifecycle.ts`: reference-counted holds; pause/resume loop + audio once for any hold.
-  - Acceptance: typecheck/lint/build; unit tests for lifecycle holds (ad hidden + page hidden).
-  - Commit: `feat(ad): add mraid adapter and lifecycle`
+- [ ] **T3.5.3 — Offline atlas bake: coverage + unwrap measurement**
+  - Extend `scripts/prepare-coupe.py` (xatlas already used) to write:
+    - `public/models/coupe-atlas.png` coverage texture (512², same packed area semantics as
+      `buildAtlas`),
+    - `public/models/coupe-atlas.json` with seams/metadata,
+    - unwrap geometry only if it fits budget.
+  - Measure baked unwrap size. Current reference: 7,646 body triangles → 22,938 vertices × 20 B
+    ≈ 458 KB raw. **Stop and ask** if it cannot be compressed under the agreed budget.
+  - Do not change runtime yet; this item is the asset pipeline + measurement.
+  - Acceptance: script runs from project root; outputs are deterministic; size report recorded in
+    `docs/stage-3.5-atlas.md`; `coupe-game.glb` still builds/loads.
+  - Commit: `build(assets): bake wash atlas coverage and measure unwrap`
 
-- [x] **T3.4 — Wire ad bridge into the app**
-  - `createApp` creates the bridge, wires `finale.onCta` to `ad.openStore`.
-  - Lifecycle pauses the loop and suspends audio; resume restores both.
-  - `loop` pause/resume also suspends/resumes audio.
-  - `__ad.state()` in dev reports network and viewability.
-  - Fallback: if the network API is missing, the CTA stays visible but no redirect happens.
-  - Acceptance: dev smoke with preview adapter; CTA called once; mute works; background pause.
-  - Commit: `feat(ad): wire network bridge and lifecycle into app`
+- [ ] **T3.5.4 — Runtime atlas loader; delete runtime rasterizer**
+  - Replace the rasterization in `src/stages/wash/atlas.ts` with loading the baked `DataTexture` and
+    (if approved) baked unwrap `BufferGeometry`.
+  - `surface-dirt.ts` / `view-wash.ts` keep their public contracts; only the atlas source changes.
+  - If T3.5.3 showed the unwrap is too large, keep runtime unwrap generation and load only coverage;
+    document the decision.
+  - Acceptance: no rasterization loops in runtime atlas; wash visuals identical; typecheck/test/lint/
+    build; dev smoke wash front/back.
+  - Commit: `refactor(wash): load baked atlas without runtime rasterizer`
 
-- [x] **T3.5 — Stage 3 verification**
-  - `docs/stage-3-verification.md`: adapter matrix, dev smoke, unit output, known gaps.
-  - Archive `task.md` to `tasks/phase-3.md`.
-  - Commit: `docs: record stage 3 ad layer verification`
+- [ ] **T3.5.5 — Stage 3.5 verification**
+  - `docs/stage-3.5-verification.md`: before/after bundle size, atlas size, startup timing, full-flow
+    smoke, stop conditions.
+  - Archive `task.md` to `tasks/phase-3.5.md`; update `plan.md` change log.
+  - Commit: `docs: record stage 3.5 threejs native pass`
 
 ## Verification commands
 
@@ -69,13 +74,13 @@ npm run typecheck
 npm run test
 npm run lint
 npm run build
-# dev smoke: window.__ad.state(), CTA once, mute, background tab
+# dev smoke: full flow + background/resume + mute
 ```
 
 ## Notes / risks
 
-- Do not call `window.open` in Google/Meta/TikTok production adapters.
-- MRAID is injected by Unity/AppLovin; do not ship an `mraid.js` script.
-- The Google `exitapi.js` and TikTok SDK are injected by the Stage 5 build, not imported here.
-- The CTA must never fire on the first gameplay tap, only from the end-card button.
-- `CTA_URL` is unresolved; MRAID open must be a no-op with a clear warning until it is set.
+- `AnimationMixer` adds ~20–30 KB; measure and report.
+- Atlas unwrap size is the main risk; do not force it into Meta 1.8 MB.
+- Keep `wash-fx.ts` SVG jet and HUD untouched in this stage.
+- One writer per file. Do not run two subagents editing `src/app.ts` concurrently.
+- If a requirement is unclear, stop and ask; do not invent.
