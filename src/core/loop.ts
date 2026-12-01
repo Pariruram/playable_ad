@@ -1,3 +1,5 @@
+import { Timer, type WebGLRenderer } from "three";
+
 export interface Loop {
   start(): void;
   stop(): void;
@@ -8,6 +10,7 @@ export interface Loop {
 }
 
 export interface LoopOptions {
+  renderer: WebGLRenderer;
   onFrame(dt: number, now: number): void;
   onPause?(): void;
   onResume?(): void;
@@ -15,27 +18,21 @@ export interface LoopOptions {
 
 const MAX_DELTA = 0.1;
 
-export function createLoop({ onFrame, onPause, onResume }: LoopOptions): Loop {
+export function createLoop({ renderer, onFrame, onPause, onResume }: LoopOptions): Loop {
+  const timer = new Timer();
   let running = false;
   let manualPaused = false;
   let hidden = false;
-  let frame = 0;
-  let last = 0;
 
   const paused = () => manualPaused || hidden;
 
   const tick = (now: number) => {
-    if (!running) {
-      return;
-    }
-    frame = requestAnimationFrame(tick);
-    if (paused()) {
-      last = now;
-      return;
-    }
-    const dt = last === 0 ? 0 : Math.min((now - last) / 1000, MAX_DELTA);
-    last = now;
-    onFrame(dt, now);
+    timer.update(now);
+    onFrame(Math.min(Math.max(timer.getDelta(), 0), MAX_DELTA), now);
+  };
+
+  const sync = () => {
+    renderer.setAnimationLoop(running && !paused() ? tick : null);
   };
 
   const onVisibility = () => {
@@ -47,9 +44,10 @@ export function createLoop({ onFrame, onPause, onResume }: LoopOptions): Loop {
     if (hidden) {
       onPause?.();
     } else if (!manualPaused) {
-      last = 0;
+      timer.reset();
       onResume?.();
     }
+    sync();
   };
 
   return {
@@ -58,13 +56,13 @@ export function createLoop({ onFrame, onPause, onResume }: LoopOptions): Loop {
         return;
       }
       running = true;
-      last = 0;
+      timer.reset();
       document.addEventListener("visibilitychange", onVisibility, false);
-      frame = requestAnimationFrame(tick);
+      sync();
     },
     stop() {
       running = false;
-      cancelAnimationFrame(frame);
+      renderer.setAnimationLoop(null);
       document.removeEventListener("visibilitychange", onVisibility, false);
     },
     pause() {
@@ -73,15 +71,17 @@ export function createLoop({ onFrame, onPause, onResume }: LoopOptions): Loop {
       }
       manualPaused = true;
       onPause?.();
+      sync();
     },
     resume() {
       if (!manualPaused) {
         return;
       }
       manualPaused = false;
-      last = 0;
+      timer.reset();
       if (!hidden) {
         onResume?.();
+        sync();
       }
     },
     get paused() {
@@ -91,6 +91,7 @@ export function createLoop({ onFrame, onPause, onResume }: LoopOptions): Loop {
       this.stop();
       manualPaused = false;
       hidden = false;
+      timer.dispose();
     },
   };
 }

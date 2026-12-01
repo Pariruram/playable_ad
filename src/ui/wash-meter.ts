@@ -18,6 +18,7 @@ const sparkle = (x: number, y: number, scale: number, opacity = 1): string =>
 
 export interface WashMeter {
   set(value: number, motion?: boolean): void;
+  update(now: number): void;
 }
 
 export function createWashMeter(root: HTMLElement): WashMeter {
@@ -114,7 +115,7 @@ export function createWashMeter(root: HTMLElement): WashMeter {
   const dropPool = Array.from(root.querySelectorAll<SVGElement>(".wm-drop"));
   let shown = 0;
   let value = 0;
-  let raf = 0;
+  let tween: { from: number; to: number; start: number; gain: number; burst: boolean } | null = null;
   let pop: Animation | undefined;
   let dropSlot = 0;
 
@@ -166,27 +167,13 @@ export function createWashMeter(root: HTMLElement): WashMeter {
     root.setAttribute("aria-valuenow", String(next));
     root.dataset.full = String(next === 100);
     root.dataset.three = String(next >= 100);
-    cancelAnimationFrame(raf);
+    tween = null;
     if (!motion) {
       pop?.cancel();
       render(next);
       return;
     }
-    const from = shown;
-    const start = performance.now();
-    let burst = false;
-    function step(now: number): void {
-      const t = Math.min(1, Math.max(0, (now - start) / 290));
-      render(from + (next - from) * (1 - (1 - t) ** 3));
-      if (!burst && gain > 0 && t >= 0.53) {
-        burst = true;
-        splashDrops(shown, gain);
-      }
-      if (t < 1) {
-        raf = requestAnimationFrame(step);
-      }
-    }
-    raf = requestAnimationFrame(step);
+    tween = { from: shown, to: next, start: performance.now(), gain, burst: false };
     if (gain > 0) {
       pop?.cancel();
       pop = root.animate(
@@ -201,6 +188,21 @@ export function createWashMeter(root: HTMLElement): WashMeter {
     }
   }
 
+  function update(now: number): void {
+    if (!tween) {
+      return;
+    }
+    const t = Math.min(1, Math.max(0, (now - tween.start) / 290));
+    render(tween.from + (tween.to - tween.from) * (1 - (1 - t) ** 3));
+    if (!tween.burst && tween.gain > 0 && t >= 0.53) {
+      tween.burst = true;
+      splashDrops(shown, tween.gain);
+    }
+    if (t >= 1) {
+      tween = null;
+    }
+  }
+
   render(0);
-  return { set };
+  return { set, update };
 }

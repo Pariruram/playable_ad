@@ -16,7 +16,7 @@ Order is deliberate: loop → camera → atlas. Each item must keep the playable
 
 ## Checklist
 
-- [ ] **T3.5.1 — Native render loop + Timer**
+- [x] **T3.5.1 — Native render loop + Timer**
   - `src/core/loop.ts`: remove hand-written `requestAnimationFrame` and delta math.
   - Use `renderer.setAnimationLoop(...)` and `THREE.Timer` (`update(timestamp)`, `getDelta()`).
   - Pause: `setAnimationLoop(null)`; resume: `timer.reset()` + restart.

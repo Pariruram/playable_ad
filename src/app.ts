@@ -408,6 +408,7 @@ export async function createApp(): Promise<App> {
   globalThis.addEventListener("resize", resize);
 
   function frame(time: number): void {
+    meter.update(time);
     const state = flow.state;
     if (state === "idle" && !reduced.matches) {
       const elapsed = (time - idleStart) / 1000;
@@ -538,6 +539,7 @@ export async function createApp(): Promise<App> {
   }
 
   const loop = createLoop({
+    renderer,
     onFrame: (dt, now) => frame(now),
     onPause: () => audio.suspend(),
     onResume: () => audio.resume(),
