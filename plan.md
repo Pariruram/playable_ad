@@ -1,0 +1,208 @@
+# Playable Ad Refactor — Production Plan
+
+Status: active  
+Canonical game: `dirt/` (GLB coupe + wash + tune + finale)  
+Baseline commit: `7c56415` (`baseline` tag)  
+CTA URL: **TBD later** (build-time `CTA_URL`; release MRAID builds must fail if missing)
+
+## 1. Decisions (locked)
+
+| Area | Decision |
+| --- | --- |
+| Canonical playable | `dirt/`: GLB car, triplanar dirt wash, front/back turn, 3 tuning stages, garage launch, end card |
+| Networks | Google, Meta, TikTok, Unity Ads, AppLovin (all five) |
+| Renderer | three.js **WebGLRenderer** (WebGL2). No Phaser. No WebGPU in the ad path. |
+| Meta budget | Single self-contained HTML, target **≤ 1.8 MB** (hard Meta guidance 2 MB) |
+| Other budgets | Google/TikTok ZIP ≤ 5 MB, ≤ 512 files; Unity/AppLovin single HTML ≤ 5 MB |
+| Orientation | Responsive portrait + landscape in one build (required by Unity/AppLovin) |
+| CTA | One `CTA_URL` from env. Google uses `ExitApi.exit()`; Meta `FbPlayableAd.onCTAClick()`; MRAID `mraid.open(CTA_URL)`; TikTok `window.openAppStore()` |
+| Replay | No replay. End card = mute + CTA only. |
+| Mute | Yes, sound toggle in HUD. No autoplay: audio only after first user gesture. |
+| Language | RU only (`text/ru.json`). Content module is structured for later languages. |
+| Analytics | None. No beacons, no external events. A debug-only test hook is allowed and stripped from release. |
+| Meshy core | Remove from ad path. Move `core/` to `legacy/` first, delete after sign-off. |
+| Stack | TypeScript strict, Vitest, Playwright, ESLint, Prettier |
+| Git | Baseline commit + tag `baseline`. Work in small commits per stage. |
+
+## 2. Goals / non-goals
+
+### Goals
+
+- One source of truth for the playable; remove the duplicate root prototype and Phaser runtime.
+- A modular, testable architecture (SRP, OCP, LSP, ISP, DIP) without over-engineering.
+- Ad-network compliance: correct CTA, packaging, lifecycle, audio gating, size, tags.
+- Stable 60 fps on mid mobile; fast first frame; graceful fallback.
+- Reproducible builds + automated size/compliance audit.
+- QA hooks and documentation sufficient for a new developer.
+
+### Non-goals
+
+- Redesigning the art direction or gameplay loop.
+- Adding replay, progression, saves, multiplayer, physics, or analytics.
+- Supporting WebGPU or WebGL1.
+- Supporting languages other than RU in this iteration.
+- Real store URLs in repo. `CTA_URL` is provided by the build environment.
+
+## 3. Target architecture
+
+```text
+src/
+  main.ts                 bootstrap, error boundary, loader reveal
+  app.ts                  composition root, FSM wiring, tick, reset/dispose
+  config.ts               timings, camera poses, quality steps, budgets
+  content.ts              RU strings from text/ru.json
+  core/
+    renderer.ts           WebGLRenderer, DPR, resize, context loss, quality
+    camera-rig.ts         camera poses, look-at targets, tweens
+    loop.ts               single rAF, delta clamp, pause/resume
+    assets.ts             GLB load (embedded or relative), cache
+    events.ts             debug-only local events (stripped in release)
+  ad/
+    bridge.ts             AdPort contract + factory
+    lifecycle.ts          visibility + MRAID viewable/state -> pause/resume
+    networks/google.ts    ExitApi
+    networks/meta.ts      FbPlayableAd
+    networks/mraid.ts     MRAID 2/3 + viewability
+    networks/tiktok.ts    openAppStore + SDK
+    networks/preview.ts   dev/preview only
+  entities/
+    car.ts                GLB nodes, wheels, damage, part install
+    garage.ts             garage geometry, merge, dispose
+    primitives.ts         box/mesh/material/group helpers
+  stages/
+    types.ts              Stage contract
+    wash/                 wash-stage, surface-dirt, atlas, view-wash, washer, wash-fx
+    tune/                 tune-stage, tune-panel, part-art
+    finale/               finale-stage, night-road, smoke
+  ui/
+    hud.ts                screens, hints, progress, mute, CTA
+    loader.ts             loading/fallback
+    styles.css            tokens, portrait/landscape layout
+  audio/
+    audio.ts              AudioContext, unlock, buses, suspend/resume, mute
+    synth.ts              code-generated SFX
+    presets.json          trimmed presets
+scripts/
+  build-ad.mjs            single/zip builds per network
+  audit-playable.mjs      size, files, external refs, forbidden APIs, tags
+  prepare-coupe.py        reproducible asset pipeline
+  optimize-model.mjs      texture/mesh optimization report
+tests/
+  unit/                   FSM, progress mapping, CTA, content
+  e2e/                    Playwright build/CTA/audio/network checks
+```
+
+### Core contracts
+
+```ts
+interface Stage {
+  enter(): void | Promise<void>;
+  update(dt: number, now: number): void;
+  exit(): void;
+  reset(): void;
+  dispose(): void;
+}
+
+interface AdPort {
+  readonly id: AdNetworkId;
+  ready: Promise<void>;
+  isViewable(): boolean;
+  openStore(): void;
+  onPause(cb: () => void): () => void;
+  onResume(cb: () => void): () => void;
+  dispose(): void;
+}
+```
+
+### FSM
+
+```text
+idle → intro → washFront → turnPrompt → turning → washBack
+     → complete → tuneKit → tuneWheels → tuneWing
+     → launch → cta
+```
+
+Guarded transitions only. Washing allowed only in `washFront`/`washBack`; picking only in tune states; CTA fires once. Pure reducer is unit-tested; stage controllers own side effects.
+
+## 4. Network matrix
+
+| Network | Package | Cap | CTA | MRAID | Orientation |
+| --- | --- | --- | --- | --- | --- |
+| Google Ads | ZIP with `index.html` at root | 5 MB, ≤512 files | `ExitApi.exit()` via `exitapi.js` in head | no | `ad.orientation` |
+| Meta | single self-contained HTML | 2 MB guidance / 5 MB hard; target ≤1.8 MB | `FbPlayableAd.onCTAClick()` | forbidden | portrait, responsive |
+| TikTok | ZIP + `config.json` at root | <5 MB compressed | `window.openAppStore()` via TikTok SDK | no | `Playable_orientation` |
+| Unity Ads | single HTML | <5 MB | `mraid.open(CTA_URL)` | 3.0 (injected) | portrait + landscape |
+| AppLovin | single HTML | ≤5 MB | `mraid.open(CTA_URL)` | 2.0 | portrait + landscape |
+
+Universal rules: no external requests (except network SDKs), no localStorage/cookies/IndexedDB, no autoplay sound, first gameplay tap must not open store, one CTA call, UTF-8, relative assets, Google explicit end tags.
+
+## 5. Budgets (Definition of Done)
+
+| Metric | Target |
+| --- | --- |
+| Meta single HTML | ≤ 1.8 MB |
+| Google/TikTok ZIP | ≤ 5 MB compressed, ≤ 512 files |
+| Unity/AppLovin single | ≤ 5 MB |
+| JS minified | ≤ 600 KB |
+| GLB raw | ≤ 800 KB (Meta single-html path) |
+| First frame | ≤ 1.5 s on mid Android/iPhone |
+| Interactive | ≤ 2.5 s |
+| FPS | 60 (stable 30 minimum on low-end) |
+| Draw calls | ≤ 60 |
+| Triangles | ≤ 50k |
+| External requests | 0 (except allowlisted network SDK) |
+| localStorage/cookies | 0 |
+| CTA | exactly once, after interaction |
+| Audio | only after user gesture; mute works |
+
+## 6. Stage plan
+
+| Stage | Deliverable | DoD |
+| --- | --- | --- |
+| 0. Baseline | Git repo, `.gitignore`, `.gitattributes`, tag `baseline`, plan.md | `git log` shows baseline; tag exists |
+| 1. Dead stack cleanup | Remove Phaser and unused deps; move source GLB; delete dead files; keep app runnable | `grep` finds no Phaser; `npm run build` passes; no unused deps |
+| 2. Promote `dirt` + architecture | `src/` TS modules, FSM, stages, entities, UI, one Vite entry; `core/` -> `legacy/` | `npm run dev` runs the playable; `npm run build` succeeds; old prototype not in build |
+| 3. Ad layer | AdPort + 5 adapters; CTA; lifecycle; audio gating; mute; fallback; `ad.orientation` | Each adapter calls its API once; audio stays silent until gesture; background pauses |
+| 4. Assets + performance | Optimized GLB ≤800 KB; texture budget; WebGL tree-shaking; precompile; adaptive DPR; async readback | Meta single ≤1.8 MB; 60 fps; first frame target met |
+| 5. Build + audit | `build-ad.mjs`, `audit-playable.mjs`, single/zip variants, TikTok config, ZIP | One command per network; audit fails on regressions |
+| 6. Tests + docs | Vitest, Playwright, ESLint, Prettier, README, CI script | `npm run check` green; README explains build/QA |
+| 7. Final QA | Device/network preview checklist; perf/size report; final commit | Checklist signed; all budgets met |
+
+Detailed per-stage tasks live in `task.md` while the stage is active, and are archived under `tasks/phase-<n>.md` when complete.
+
+## 7. Testing / QA
+
+- Unit: FSM transitions/guards, progress mapping, CTA once-only, adapter selection, content formatting.
+- E2E: load each built bundle; assert no unexpected network requests; CTA stub called once; no audio before gesture; no localStorage; mute; orientation; first frame; replay absent.
+- Device QA: iPhone SE/11/14, Pixel 4a/6a, Samsung mid, low-end Android; Facebook/Instagram/TikTok/Google in-app WebViews.
+- Network preview: Google Ad Preview, Meta Playable Preview, TikTok Ads Manager, Unity Ad Testing, AppLovin Playable Preview.
+- Scenarios: cold start, first tap, wash front/back, turn, each tuning choice, launch, CTA, mute, background/foreground, rotate, rapid strokes, WebGL context loss, blocked SDK.
+
+## 8. Risks / open questions
+
+- Meta 2 MB: requires aggressive GLB optimization (textures 1024/512/512 + quantization/meshopt). If visual quality is unacceptable, stop and ask.
+- Unity/AppLovin landscape: needs a real landscape layout, not letterboxing. If design needs a different composition, ask.
+- `CTA_URL` is not known yet. Preview builds may use `#`; MRAID release builds must fail when it is empty.
+- Network specs change. Keep the matrix in `scripts/audit-playable.mjs` config and verify in network preview tools before launch.
+- WebGL2 is required (three r187). Devices without WebGL2 get a fallback CTA screen.
+- `core/` removal: archived in `legacy/` first; do not delete until the new app passes QA.
+
+## 9. Commands (target)
+
+```bash
+npm run dev                 # Vite dev server, preview adapter
+npm run build               # production single HTML (preview network)
+npm run build:ad -- --network=meta
+npm run build:ad -- --network=google
+npm run build:all           # all networks + report
+npm run assets              # rebuild coupe-game.glb + report
+npm run lint
+npm run typecheck
+npm run test
+npm run test:e2e
+npm run check               # lint + typecheck + unit + build + audit
+```
+
+## 10. Change log
+
+- 2026-12-02: baseline commit `7c56415`; plan.md created; Stage 1 started.
