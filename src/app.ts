@@ -12,6 +12,8 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { AD, CAMERA, TIMING } from "./config";
+import { createAdBridge } from "./ad/bridge";
+import { createLifecycle } from "./ad/lifecycle";
 import { createAudio } from "./audio/audio";
 import { createCameraRig } from "./core/camera-rig";
 import { createFlow } from "./core/fsm";
@@ -102,6 +104,7 @@ export async function createApp(): Promise<App> {
   });
   const wash = createViewWash(renderer, hero.body, hero.car, dirt);
   const audio = createAudio();
+  const ad = createAdBridge(AD.network, AD.ctaUrl);
 
   const uiRoot = document.getElementById("ui");
   if (!uiRoot) {
@@ -352,9 +355,7 @@ export async function createApp(): Promise<App> {
       flow.dispatch("launchDone");
     },
     onCta() {
-      if (AD.network === "preview" && AD.ctaUrl !== "#") {
-        window.open(AD.ctaUrl, "_blank", "noopener,noreferrer");
-      }
+      ad.openStore();
     },
   });
 
@@ -536,7 +537,15 @@ export async function createApp(): Promise<App> {
     }
   }
 
-  const loop = createLoop({ onFrame: (dt, now) => frame(now) });
+  const loop = createLoop({
+    onFrame: (dt, now) => frame(now),
+    onPause: () => audio.suspend(),
+    onResume: () => audio.resume(),
+  });
+  const lifecycle = createLifecycle(ad, {
+    pause: () => loop.pause(),
+    resume: () => loop.resume(),
+  });
   view();
 
   if (import.meta.env.DEV) {
@@ -548,10 +557,13 @@ export async function createApp(): Promise<App> {
         tuneStage: tune.stage,
         finale: finale.state(),
         audio: audio.ready(),
+        network: ad.id,
+        viewable: ad.isViewable(),
         trackerVisible: !hud.tracker.hidden,
         turnVisible: !hud.turn.hidden,
       }),
       score: () => readScore(),
+      cta: () => ad.openStore(),
       paintView: (stride = 34) => {
         const points: Vector3[] = [];
         for (let y = 0; y < innerHeight; y += stride) {
@@ -581,7 +593,9 @@ export async function createApp(): Promise<App> {
         return;
       }
       disposed = true;
+      lifecycle.dispose();
       loop.dispose();
+      ad.dispose();
       offTurn();
       offMute();
       canvas.removeEventListener("pointerdown", onPointerDown);

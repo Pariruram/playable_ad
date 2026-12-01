@@ -43,6 +43,9 @@ export function createLifecycle(ad: AdPort, handlers: LifecycleHandlers): Lifecy
   if (document.hidden) {
     hold("document");
   }
+  if (!ad.isViewable()) {
+    hold("ad");
+  }
 
   return {
     dispose() {

@@ -48,7 +48,7 @@ missing. Do not add analytics or external requests.
   - Acceptance: typecheck/lint/build; unit tests for lifecycle holds (ad hidden + page hidden).
   - Commit: `feat(ad): add mraid adapter and lifecycle`
 
-- [ ] **T3.4 — Wire ad bridge into the app**
+- [x] **T3.4 — Wire ad bridge into the app**
   - `createApp` creates the bridge, wires `finale.onCta` to `ad.openStore`.
   - Lifecycle pauses the loop and suspends audio; resume restores both.
   - `loop` pause/resume also suspends/resumes audio.
