@@ -304,3 +304,7 @@ npm run check               # lint + typecheck + unit + build + audit
   green. Google exitapi/TikTok SDK injection and `CTA_URL` remain for Stage 5.
 - 2026-12-02: Stage 3.5 planned: native `setAnimationLoop` + `Timer`, `AnimationMixer` camera, offline
   atlas bake. Implementation delegated to `opencode/hy4-flash-free` subagents, one task item per commit.
+- 2026-12-02: Stage 3.5 complete (four commits, `b27231d`…`36b2acd`): native loop/Timer,
+  `AnimationMixer` + curve camera, baked coverage atlas and runtime loader. JS 758.95 → 774.91 kB
+  (net **+15.96 kB**; gzip 202.31 → 206.65 kB). Verified in `docs/stage-3.5-verification.md`;
+  `task.md` archived to `tasks/phase-3.5.md`.

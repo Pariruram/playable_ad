@@ -65,7 +65,7 @@ Order is deliberate: loop → camera → atlas. Each item must keep the playable
     identical; typecheck/test/lint/build; dev smoke wash front/back.
   - Commit: `refactor(wash): load baked atlas coverage`
 
-- [ ] **T3.5.5 — Stage 3.5 verification**
+- [x] **T3.5.5 — Stage 3.5 verification**
   - `docs/stage-3.5-verification.md`: before/after bundle size, atlas size, startup timing, full-flow
     smoke, stop conditions.
   - Archive `task.md` to `tasks/phase-3.5.md`; update `plan.md` change log.
