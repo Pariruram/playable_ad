@@ -105,10 +105,10 @@ Measured outputs of `npm run build:all` (`dist/`, gitignored; byte sizes, not kB
 
 | Artifact | Size |
 | --- | --- |
-| Meta single HTML `dist/ad/meta/index.html` | **1,772,554 B** (≤1.8 MB) |
-| Google ZIP `dist/ad/google.zip` (1 file `index.html`) | **935,800 B** |
-| TikTok ZIP `dist/ad/tiktok.zip` (`index.html` + `config.json`, `Playable_orientation=0`) | **935,921 B** |
-| preview single HTML `dist/ad/preview/index.html` | **1,830,149 B** (QA only, not a network submission) |
+| Meta single HTML `dist/ad/meta/index.html` | **1,783,874 B** (≤1.8 MB) |
+| Google ZIP `dist/ad/google.zip` (1 file `index.html`) | **940,114 B** |
+| TikTok ZIP `dist/ad/tiktok.zip` (`index.html` + `config.json`, `Playable_orientation=0`) | **940,233 B** |
+| preview single HTML `dist/ad/preview/index.html` | **1,841,469 B** (QA only, not a network submission) |
 
 **MRAID (Unity / AppLovin) is skipped until `CTA_URL` is provided.** With no CTA, `npm run build:all` prints
 `[unity] SKIPPED (MRAID)` / `[applovin] SKIPPED (MRAID)`; no MRAID artifact is produced in this record. Full audit
@@ -140,19 +140,31 @@ Repo root: `src/`, `scripts/`, `tests/`, `public/`, `art/`, `text/`, `docs/`, `p
 ```text
 src/
   main.ts                 bootstrap, error boundary, loader reveal, WebGL fallback
-  app.ts                  composition root: scene, FSM wiring, tick, wash/tune/finale, reset/dispose
+  app.ts                  2-line barrel: `createApp` + `App`
+  app/
+    create-app.ts         platform composition: renderer, scene/environment, lights, hero, ad, HUD, FSM
+    game-app.ts           stages, input, event wiring, frame, loop, lifecycle, dispose
+    flow.ts               FSM + intro/turn/shine timers; forwards `flow:change`
+    events.ts             typed global event bus (`GameEventMap`, `createEventBus`, `gameBus`)
+    input.ts              StrokeInput + idle Space/Enter + one-shot audio unlock
+    viewport.ts           renderer resize + adaptive pixel ratio + wash invalidation
+    wiring.ts             discrete events -> flow/HUD/audio/camera/finale
+    debug.ts              dev-only `__ad` inspector
+  camera/
+    director.ts           CameraDirector: poses, mixer clips, idle orbit, reduced motion, stop()
+    poses.ts              authored camera poses + timings
+  input/
+    stroke-input.ts       screen-space pointers (7 px / 64 cap), coalesced, final point
   config.ts               timings, camera poses, quality steps, budgets (BUDGETS), AD inputs
   content.ts              RU strings from text/ru.json (`t`, `content`); structured for later languages
   types.ts                Stage + AdPort + AdNetworkId contracts
   vite-env.d.ts           `__AD_PACKAGE__`, `__AD_NETWORK__`, `VITE_*`
   core/
     renderer.ts           WebGLRenderer, DPR, resize, context loss, pixel ratio
-    camera-rig.ts         AnimationMixer poses + CatmullRomCurve3 idle orbit; reduced-motion
     loop.ts               single `renderer.setAnimationLoop`, THREE.Timer, pause/resume, dt clamp
-    fsm.ts                guarded FSM (`createFlow`); `src/core/progress.ts` wash progress (ENOUGH, mapWashProgress)
+    fsm.ts                guarded FSM (`createFlow`); `src/core/progress.ts` wash progress
     assets.ts             GLB load (embedded `#ad-car-data` or relative fallback), cache
     quality.ts            adaptive DPR controller
-    events.ts             debug-only local events (stripped in release; no `window.__ad` in production)
   ad/
     bridge.ts             compile-time adapter selection (`__AD_NETWORK__`); AdPort factory
     cta.ts                `createOnce` — CTA exactly once
@@ -169,18 +181,31 @@ src/
     garage.ts             garage geometry, merge, dispose
     primitives.ts         box/mesh/material/group helpers
   stages/                 (Stage contract in src/types.ts)
-    wash/                 triplanar dirt wash
-      atlas.ts            baked coverage loader (`coupe-atlas.png/webp`, embedded `#ad-atlas-data`), runtime uv1 unwrap
-      surface-dirt.ts     ShaderMaterial + onBeforeCompile dirt brush; packed16 readback; measure()
-      view-wash.ts        WebGLRenderTarget + DepthTexture + readRenderTargetPixels; sweep; 330 ms cadence
-      washer.ts           washer viewmodel; merged static geometry + animated beads
-      wash-fx.ts          SVG jet overlay, celebration
-    tune/                 tune-panel.ts (kit/wheels/wing; picking; tune-panel.css); src/ui/part-art.ts
-    finale/               finale.ts (launch; CTA; finale.css); night-road.ts; smoke via finale
+    wash/
+      wash-stage.ts       wash owner: dirt/view/fx/meter, side/baseline/score, 330 ms readback
+      build-washer-model.ts  washer geometry/materials/merge/dispose
+      washer-view.ts      washer scene, place/drip/hide/render, dispose
+      wash-overlay-view.ts  SVG jet/spray/flow + win glints
+      wash-particles.ts   84-drop instanced spray pool + CSS projection
+      wash-fx.ts          thin washer + overlay + particles composition
+      surface-dirt.ts     ShaderMaterial + onBeforeCompile dirt brush; packed16 readback
+      view-wash.ts        WebGLRenderTarget + DepthTexture; measure/sweep
+      atlas.ts            baked coverage loader; runtime uv1 unwrap
+      shaders/*.glsl      17 imported shader sources (`?raw`; defines, no TS interpolation)
+    tune/
+      tune-stage.ts       stage state, 690 ms drop, pick guards, `tune:*`
+      tune-panel-view.ts  DOM/CSS/keyboard view
+      parts.ts            choices, timings, spring constants
+    finale/
+      finale-stage.ts     launch timeline, camera, garage, lighting, audio, CTA
+      night-road.ts       night road/stars/lamps; reset/dispose
+      smoke.ts            92-puff instanced smoke
+      end-card-view.ts    end card + once CTA (`finale:cta`)
+      lighting.ts         day->night background/fog/lights + restore
   ui/
-    hud.ts                screens, hints, progress, mute, CTA; wash-meter.ts (shared-tick tween); part-art
+    hud.ts                screens, hints, progress, mute, CTA; wash-meter.ts; part-art
     styles.css            tokens, portrait/landscape layout; wash-meter.css; loader `#loading`
-  audio/
+  audio/                  (unchanged; Foley deferred)
     audio.ts              AudioContext, unlock on first gesture, buses, suspend/resume, mute
     synth.ts              code-generated SFX (no audio files)
     presets.json          trimmed presets

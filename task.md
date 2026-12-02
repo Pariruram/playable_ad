@@ -1,69 +1,50 @@
-# Stage 8 / T8.8 — GameApp composition root
+# Stage 8 / T8.9 — Stage 8 verification
 
 Active stage: **8 of 8**  
 Plan: `plan.md` §3.7  
-Previous: T8.7 (`5a8024d`)  
+Previous: T8.8 (`9e1fd58`)  
 Subagent model: **`opencode/seaglass-alpha-free`** (free limit reached; controller implemented)  
 Rule: **one task item = one commit**.
 
-## Context
-
-`src/app.ts` was still a 425-line composition + runtime god object: renderer/scene/platform, stages,
-pointer/keyboard, FSM timers, resize/quality, debug, loop, lifecycle and disposal all in one file.
-Split it into a platform composition root, a game runtime, a flow/timing controller, input routing,
-viewport, event wiring and dev debug.
-
 ## Checklist
 
-- [x] **T8.8 — Add game app composition root**
-  - `src/app.ts` becomes a 2-line barrel: `createApp` + `App` re-export. No gameplay logic.
-  - `src/app/create-app.ts`:
-    - renderer handle/canvas, scene `#263747`, PMREM/RoomEnvironment (`0.04`), environment
-      intensity `0.78`, hemi/key/rim (`1.35/3/2.6`), `CameraDirector`, garage, hero, audio,
-      ad bridge, `#ui` HUD, FSM, reduced-motion query;
-    - returns `createGameApp(platform)`.
-  - `src/app/game-app.ts`:
-    - builds `WashStage` (await), `FinaleStage`, `TuneStage`;
-    - owns input routing, event wiring, single `frame`, loop, lifecycle, debug, compile, dispose;
-    - frame order preserved: director update -> flow tick -> intro/turn/shine callbacks ->
-      tune update -> wash update -> `audio.hose` -> finale update -> `renderer.info.reset` ->
-      main render -> `wash.render` -> adaptive sample -> first-frame ready.
-  - `src/app/flow.ts` (`createFlowController`):
-    - wraps `createFlow`, emits `flow:change`;
-    - owns `introAt`/`turnAt`/`cleanAt` and timed `introDone`/`turnDone`/`shineDone`;
-    - preserve `TIMING.intro`, `TIMING.turn`, reduced `1`/`460`, `TIMING.shine=640`,
-      `1830` shine handoff, `progress === 1`.
-  - `src/app/input.ts` (`createInputRouter`):
-    - `StrokeInput` wiring, idle Space/Enter, one-shot audio unlock, first-tap/cancel bookkeeping,
-      `StrokeInput.endStroke` on wash completion, removal of every listener on dispose.
-  - `src/app/viewport.ts` (`createViewport`):
-    - resize listener, pixel-ratio cap/adaptive `quality.sample`, director viewport,
-      wash `invalidateRead` on front/back, disposal.
-  - `src/app/wiring.ts` (`wireGameEvents`):
-    - `wash:half`/`wash:done` -> end stroke, hose off, flow dispatch, HUD, cue;
-      `audio:cue` -> `audio.snd`; turn/mute; `finale:cta`; tune stage/mount/done
-      (`tuneDone` -> `director.stop` -> `finale.start`); one disposer.
-  - `src/app/debug.ts`: dev-only `__ad` install, stripped in release.
-  - Do not change stages, camera, audio module, ad networks, FSM transitions, shaders, assets.
-  - Acceptance: `app.ts` 2 lines; no gameplay in it; check/build/E2E green; full flow and CTA
-    identical; size delta reported; no features trimmed.
-  - Commit: `refactor(app): add game app composition root`
+- [x] **T8.9 — Verify and document Stage 8**
+  - Unit tests:
+    - event bus (T8.0) on/once/emit/clear/snapshot/dedupe/throwing listeners;
+    - new `tests/unit/flow-controller.test.ts`: `flow:change`, intro timing/reduced, turn
+      timing/reduced, shine progress + 1830 ms handoff, `isWashing`, dispose.
+  - `npm run check:all`: typecheck, 14 files / 86 tests, lint, `build:all`, `audit:ad` 4/4.
+  - `npm run test:e2e`: production Meta full flow, no network/storage/errors, CTA once.
+  - Size report vs Stage 7 baseline:
+    - JS 776.01 → 787.10 kB (gzip 207.28 → 211.47 kB);
+    - Meta 1,772,764 → 1,783,874 B (≤1.8 MiB);
+    - guard exceeded; **no code/feature/visual trimmed**.
+  - `docs/stage-8-verification.md`: tree, event bus, shader contract, behavior-preservation
+    evidence, commands, size table, known gaps.
+  - `tasks/phase-8.md`: item/commit archive.
+  - README architecture + artifact sizes updated.
+  - `app.ts` 2 lines; `rg` shows wash domain only in stages/routing.
+  - Commit: `docs: record stage 8 architecture`
 
 ## Verification commands
 
 ```bash
-npm run typecheck
-npm run test
-npm run lint
-npm run build
+npm run check:all
 npm run test:e2e
+npm run format:check
 ```
 
-## Notes / risks
+## Results
 
-- `tune` is routed by `TuneStage` events; hero mount stays a composition callback.
-- Flow timings are unchanged; `flow:change` is now emitted for every successful transition.
-- `input.stroke.active`/`lastScreen` stay live for the intro first-tap and hose gating.
-- Dispose order: lifecycle, loop, director, ad, wiring, input, viewport, finale, wash, HUD,
-  tune, audio, flow, renderer, canvas, scene, bus.
-- No per-frame bus events.
+- `typecheck` PASS, `test` PASS (14 files / 86 tests), `lint` PASS.
+- `build` PASS: dist JS 787.10 kB / gzip 211.47 kB.
+- `build:all` PASS: Meta 1,783,874 B; Google ZIP 940,114 B; TikTok ZIP 940,233 B.
+- `audit:ad` PASS 4/4.
+- `test:e2e` PASS 1 test (~2.1 min).
+- `format:check` PASS.
+
+## Known gaps (unchanged)
+
+- T7.4 manual device/network QA open; no `CTA_URL`; MRAID builds skipped.
+- Audio/Foley postponed; Meta asset optimization deferred.
+- No replay; RU-only; headless SwiftShader E2E.

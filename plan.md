@@ -637,3 +637,10 @@ npm run check               # lint + typecheck + unit + build + audit
   runtime in `app/game-app.ts`, plus `flow.ts` (FSM timers + `flow:change`), `input.ts`, `viewport.ts`,
   `wiring.ts`, `debug.ts`. Full flow/CTA unchanged, checks + E2E green. JS 787.10 kB, Meta
   1,783,874 B (still <1.8 MB); cumulative over the +5 kB guard, **nothing trimmed**; final report T8.9.
+- 2026-12-02: Stage 8 complete. T8.9: flow-controller unit tests (14 files / 86 tests), full
+  `check:all` (audit 4/4), E2E full flow (2.1 min), `docs/stage-8-verification.md`,
+  `tasks/phase-8.md`, README architecture/size refresh. Final: JS 787.10 kB / gzip 211.47 kB;
+  Meta 1,783,874 B; Google ZIP 940,114 B; TikTok ZIP 940,233 B. Internal +5 kB guard exceeded by
+  **~+11 kB**, but the binding Meta ≤1.8 MiB target passes and **no working code/feature/visual was
+  trimmed** (explicit user directive). `app.ts` is 2 lines. T7.4 manual QA, real `CTA_URL`/MRAID,
+  Audio Foley and Meta asset optimization remain open/deferred.
