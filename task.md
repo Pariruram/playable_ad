@@ -24,7 +24,7 @@ must fail the build until it is provided.
 
 ## Checklist
 
-- [ ] **T5.1 — Embedded runtime assets + build defines**
+- [x] **T5.1 — Embedded runtime assets + build defines**
   - Add `#ad-atlas-data` support to `loadAtlasCoverage()` (base64/data URI) alongside the existing
     `#ad-car-data`.
   - Add `__AD_PACKAGE__` (`single` | `zip` | `dev`) build define. In `single`, the network `fetch`

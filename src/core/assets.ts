@@ -22,6 +22,7 @@ function isGlb(buffer: ArrayBuffer): boolean {
 }
 
 async function loadCarBuffer(): Promise<ArrayBuffer> {
+  // Embedded single-file payload (`#ad-car-data`, base64 GLB) — always preferred.
   const embedded = embeddedModel();
   if (embedded) {
     const buffer = embedded.buffer.slice(
@@ -33,18 +34,22 @@ async function loadCarBuffer(): Promise<ArrayBuffer> {
     }
     return buffer;
   }
-  const candidates = [
-    new URL("models/coupe-game.glb", document.baseURI),
-    new URL("../models/coupe-game.glb", document.baseURI),
-  ];
-  for (const url of candidates) {
-    const response = await fetch(url);
-    if (!response.ok) {
-      continue;
-    }
-    const buffer = await response.arrayBuffer();
-    if (isGlb(buffer)) {
-      return buffer;
+  // Network fallback — dev server and ZIP packages only.
+  // Tree-shaken out of single-file builds (`__AD_PACKAGE__ === "single"`).
+  if (import.meta.env.DEV || __AD_PACKAGE__ === "zip") {
+    const candidates = [
+      new URL("models/coupe-game.glb", document.baseURI),
+      new URL("../models/coupe-game.glb", document.baseURI),
+    ];
+    for (const url of candidates) {
+      const response = await globalThis.fetch(url);
+      if (!response.ok) {
+        continue;
+      }
+      const buffer = await response.arrayBuffer();
+      if (isGlb(buffer)) {
+        return buffer;
+      }
     }
   }
   throw new Error("Car model failed to load.");

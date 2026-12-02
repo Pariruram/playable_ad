@@ -4,7 +4,8 @@
 Offline counterpart of ``buildAtlas`` in src/stages/wash/atlas.ts. It reads the
 GLB JSON/BIN chunks directly, applies the same body damage as createHero in
 src/entities/car.ts, and writes a deterministic 512x512 RGBA coverage image
-plus its metadata. No unwrap is baked: keep the runtime uv1 generation.
+(coupe-atlas.png + pixel-identical lossless coupe-atlas.webp) plus its metadata.
+No unwrap is baked: keep the runtime uv1 generation.
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "public" / "models" / "coupe-game.glb"
 PNG_OUT = ROOT / "public" / "models" / "coupe-atlas.png"
+WEBP_OUT = ROOT / "public" / "models" / "coupe-atlas.webp"
 JSON_OUT = ROOT / "public" / "models" / "coupe-atlas.json"
 
 SIZE = 512
@@ -71,16 +73,20 @@ def read_glb(path: Path) -> tuple[dict, bytes]:
     return doc, binary
 
 
+# glTF normalized-integer decoding scales (KHR_mesh_quantization); same mapping as THREE.GLTFLoader.
+NORMALIZED_SCALE = {5120: 127.0, 5121: 255.0, 5122: 32767.0, 5123: 65535.0, 5125: 4294967295.0}
+NORMALIZED_SIGNED = {5120, 5122}
+
+
 def read_accessor(doc: dict, binary: bytes, accessor_index: int) -> np.ndarray:
     accessor = doc["accessors"][accessor_index]
     if accessor.get("sparse"):
         raise ValueError("Sparse accessors are not supported by the atlas bake.")
-    if accessor.get("normalized"):
-        raise ValueError("Normalized accessors are not supported by the atlas bake.")
 
     count = int(accessor["count"])
     width = COMPONENT_COUNT[accessor["type"]]
-    dtype = COMPONENT_DTYPE[accessor["componentType"]]
+    component_type = int(accessor["componentType"])
+    dtype = COMPONENT_DTYPE[component_type]
     view = doc["bufferViews"][accessor["bufferView"]]
     if view.get("buffer", 0) != 0:
         raise ValueError("Unexpected external GLB buffer.")
@@ -101,7 +107,15 @@ def read_accessor(doc: dict, binary: bytes, accessor_index: int) -> np.ndarray:
             offset=base,
             strides=(stride, dtype.itemsize),
         )
-    return values.reshape(count, width)
+    values = values.reshape(count, width)
+    if accessor.get("normalized"):
+        # Normalized integer -> float32, matching the glTF spec / THREE.GLTFLoader decode.
+        scale = NORMALIZED_SCALE[component_type]
+        decoded = values.astype(np.float32) / np.float32(scale)
+        if component_type in NORMALIZED_SIGNED:
+            decoded = np.maximum(decoded, np.float32(-1.0))
+        return decoded.astype(np.float32)
+    return values
 
 
 def body_primitive(doc: dict) -> dict:
@@ -273,9 +287,17 @@ def main() -> None:
     rgba, metadata = bake(doc, binary)
     image = Image.fromarray(rgba.reshape(SIZE, SIZE, 4), mode="RGBA")
     image.save(PNG_OUT, optimize=True)
+    # Lossless WebP: pixel-identical RGBA; `exact` keeps transparent-texel RGB; `method=6` max compression.
+    image.save(WEBP_OUT, "WEBP", lossless=True, exact=True, method=6)
+    # Verify the written WebP round-trips bit-exactly (coverage semantics preserved).
+    with Image.open(WEBP_OUT) as check:
+        roundtrip = np.array(check.convert("RGBA"))
+    if not np.array_equal(roundtrip, rgba.reshape(SIZE, SIZE, 4)):
+        raise ValueError("Lossless WebP output does not round-trip to identical pixels.")
     JSON_OUT.write_text(json.dumps(metadata, indent=2) + "\n", encoding="utf-8")
     print(
-        f"wrote {PNG_OUT.name} ({PNG_OUT.stat().st_size} B) and {JSON_OUT.name} ({JSON_OUT.stat().st_size} B)"
+        f"wrote {PNG_OUT.name} ({PNG_OUT.stat().st_size} B), "
+        f"{WEBP_OUT.name} ({WEBP_OUT.stat().st_size} B) and {JSON_OUT.name} ({JSON_OUT.stat().st_size} B)"
     )
     print(
         f"triangles={metadata['triangles']} occupied={metadata['occupied']} "

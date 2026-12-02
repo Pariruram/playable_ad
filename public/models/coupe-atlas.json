@@ -2,9 +2,9 @@
   "size": 512,
   "pad": 1.4,
   "uvChannel": "uv1",
-  "triangles": 7646,
-  "occupied": 79766,
+  "triangles": 7643,
+  "occupied": 79836,
   "maxDensity": 0.004909878763373775,
-  "sourceSha256": "94652c9c004ae84ec02efd1a88543af5dfc59afb1dbe59e1d911283e3ceb85a1",
+  "sourceSha256": "bc0f7a2a6996dc92830a5ef91b1a6b7c0bb97e399f2791857074d3165aa242ee",
   "damaged": true
 }

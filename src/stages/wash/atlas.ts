@@ -31,27 +31,68 @@ const xyz = (a: BufferAttribute | InterleavedBufferAttribute, index: number): nu
   a.getZ(index),
 ];
 
+/** Element shape read for the embedded atlas payload (kept DOM-free for testing). */
+export interface AtlasDataElement {
+  textContent: string | null;
+  getAttribute(name: string): string | null;
+}
+
+export const ATLAS_DATA_ID = "ad-atlas-data";
+
+/**
+ * Build a `data:` URI from `#ad-atlas-data`: base64 text (whitespace tolerated),
+ * `data-mime` attribute selects the image type (`image/webp`, default `image/png`).
+ * Returns `undefined` when the element is absent or empty.
+ */
+export function atlasDataUriFromElement(element: AtlasDataElement | null): string | undefined {
+  const raw = element?.textContent;
+  if (!raw) {
+    return undefined;
+  }
+  const base64 = raw.replace(/\s+/g, "");
+  if (!base64) {
+    return undefined;
+  }
+  const mime = element?.getAttribute("data-mime")?.trim() || "image/png";
+  return `data:${mime};base64,${base64}`;
+}
+
+/** Coverage is raw packed16 data: no color space, no filtering, no mipmaps, no flip. */
+function applyCoverageSettings(coverage: Texture): Texture {
+  coverage.flipY = false;
+  coverage.colorSpace = NoColorSpace;
+  coverage.minFilter = NearestFilter;
+  coverage.magFilter = NearestFilter;
+  coverage.generateMipmaps = false;
+  coverage.needsUpdate = true;
+  return coverage;
+}
+
 /** Load the offline-baked coverage (scripts/bake-atlas.py). Packed16 area weights are raw data. */
 export async function loadAtlasCoverage(): Promise<Texture> {
-  const candidates = [
-    new URL("models/coupe-atlas.png", document.baseURI),
-    new URL("../models/coupe-atlas.png", document.baseURI),
-  ];
-  for (const url of candidates) {
-    try {
-      const coverage = await new TextureLoader().loadAsync(url.href);
-      coverage.flipY = false;
-      coverage.colorSpace = NoColorSpace;
-      coverage.minFilter = NearestFilter;
-      coverage.magFilter = NearestFilter;
-      coverage.generateMipmaps = false;
-      coverage.needsUpdate = true;
-      return coverage;
-    } catch {
-      // Try the fallback location.
+  // Embedded single-file payload (`#ad-atlas-data` base64, `data-mime="image/webp"` or PNG default).
+  const embedded = atlasDataUriFromElement(document.getElementById(ATLAS_DATA_ID));
+  if (embedded) {
+    const coverage = await new TextureLoader().loadAsync(embedded);
+    return applyCoverageSettings(coverage);
+  }
+  // PNG/WebP URL fallback — dev server and ZIP packages only; tree-shaken from single-file builds.
+  if (import.meta.env.DEV || __AD_PACKAGE__ === "zip") {
+    const names = ["coupe-atlas.png", "coupe-atlas.webp"];
+    const roots = ["models/", "../models/"];
+    const candidates = names.flatMap((name) =>
+      roots.map((root) => new URL(root + name, document.baseURI)),
+    );
+    for (const url of candidates) {
+      try {
+        const coverage = await new TextureLoader().loadAsync(url.href);
+        return applyCoverageSettings(coverage);
+      } catch {
+        // Try the fallback location / format.
+      }
     }
   }
-  throw new Error("Failed to load baked wash atlas coverage (coupe-atlas.png).");
+  throw new Error("Failed to load baked wash atlas coverage (coupe-atlas.png / coupe-atlas.webp).");
 }
 
 // Coverage is baked offline; only the padded unwrap geometry is generated at runtime.
