@@ -82,7 +82,7 @@ must fail the build until it is provided.
   - Acceptance: audit passes the built variants; deliberately broken fixture fails.
   - Commit: `build(ad): add playable compliance audit`
 
-- [ ] **T5.4 — Build all variants + package report**
+- [x] **T5.4 — Build all variants + package report**
   - Run `build:all` with `CTA_URL` placeholder for non-MRAID; MRAID either skipped with a clear
     reason or built with a supplied URL.
   - Record sizes: Meta HTML, Google ZIP, TikTok ZIP, Unity/AppLovin HTML.
