@@ -12,23 +12,41 @@ type AdWindow = Window & {
   FbPlayableAd?: { onCTAClick(): void };
 };
 
-async function wash(page: Page, box: { x: number; y: number; width: number; height: number }) {
-  const points: Array<[number, number]> = [];
-  for (let y = 0.18; y <= 0.82; y += 0.035) {
-    for (let x = 0.18; x <= 0.82; x += 0.035) {
-      points.push([box.x + box.width * x, box.y + box.height * y]);
-    }
-  }
-  await page.mouse.move(points[0][0], points[0][1]);
+async function wash(
+  page: Page,
+  box: { x: number; y: number; width: number; height: number },
+  target: number,
+) {
+  const progress = () =>
+    page.evaluate(() =>
+      Number(document.getElementById("tracker")?.getAttribute("aria-valuenow") ?? 0),
+    );
+  const rows = 10;
+  const startX = box.x + box.width * 0.2;
+  const startY = box.y + box.height * 0.2;
+  await page.mouse.move(startX, startY);
   await page.mouse.down();
-  for (const [x, y] of points) {
-    await page.mouse.move(x, y);
+  try {
+    for (let pass = 0; pass < 6; pass++) {
+      for (let row = 0; row < rows; row++) {
+        const y = box.y + box.height * (0.2 + (0.6 * row) / (rows - 1));
+        const xs = row % 2 ? [0.8, 0.2] : [0.2, 0.8];
+        for (const fraction of xs) {
+          await page.mouse.move(box.x + box.width * fraction, y, { steps: 5 });
+          if ((await progress()) >= target) {
+            return;
+          }
+        }
+      }
+    }
+  } finally {
+    await page.mouse.up();
   }
-  await page.mouse.up();
 }
 
 test("production Meta playable: no network, full flow, CTA once", async ({ page }) => {
   test.skip(!existsSync(artifact), "Run `npm run build:all` before `npm run test:e2e`.");
+  test.setTimeout(300_000);
 
   const errors: string[] = [];
   const requests: string[] = [];
@@ -102,7 +120,7 @@ test("production Meta playable: no network, full flow, CTA once", async ({ page 
     requestAnimationFrame(sample);
   });
 
-  await wash(page, box);
+  await wash(page, box, 50);
   await page.waitForFunction(
     () => document.getElementById("tracker")?.getAttribute("aria-valuenow") === "50",
     null,
@@ -121,7 +139,7 @@ test("production Meta playable: no network, full flow, CTA once", async ({ page 
   // The turn button has an infinite attention animation, so Playwright cannot wait for stability.
   await page.locator("#turn").click({ force: true });
   await page.waitForTimeout(1500);
-  await wash(page, box);
+  await wash(page, box, 100);
   await page.waitForFunction(
     () => document.getElementById("tracker")?.getAttribute("aria-valuenow") === "100",
     null,

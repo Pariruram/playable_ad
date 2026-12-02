@@ -35,6 +35,8 @@ export default defineConfig({
   use: {
     headless: true,
     viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+    hasTouch: false,
     launchOptions: {
       executablePath,
       args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"],

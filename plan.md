@@ -468,7 +468,7 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
 
 - Perf probe (SwiftShader, 390×844, 400 synthetic pointer moves): input dispatch **~2.5–3.2 ms**,
   **no gameplay long tasks**, max boot long task **165 ms** (was a 507–883 ms wash/readback task).
-- `npm run test:e2e`: full flow green (~1.0–1.7 min depending on SwiftShader load).
+- `npm run test:e2e`: full flow green (~30 s locally after the snake/early-exit wash; CI slower).
 - Screenshot after baked garage lighting + 64 px env: car and garage readable; the merged
   standard materials keep vertex colors without black gate/walls.
 - Dev runtime `__ad.state()` reports `envMap: [64, 64]` (direct cube target, no PMREM expansion).
@@ -810,6 +810,10 @@ npm run check               # lint + typecheck + unit + build + audit
   end-card entrance keeps only an opacity fade (scale removed) so Playwright's click target stays
   stable. Meter pop/spawn scale animations removed (background SVG re-raster risk on CI); only the
   Canvas2D arc animates. Final Meta 1,801,653 B; Google ZIP 946,450 B; TikTok ZIP 946,567 B.
+- 2026-12-03: E2E arithmetic fix: `wash()` is a 10-row snake with `{steps:5}`, exits as soon as
+  `aria-valuenow >= target`, calls `wash(...,50)` / `wash(...,100)`; `test.setTimeout(300s)`;
+  Playwright `deviceScaleFactor:1`, `hasTouch:false`. Local E2E dropped from ~2.1 min to **~30 s**.
+  No game code changed by this item.
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.
