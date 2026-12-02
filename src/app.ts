@@ -100,7 +100,8 @@ export async function createApp(): Promise<App> {
   });
   const wash = createViewWash(renderer, hero.body, hero.car, dirt);
   const audio = createAudio();
-  const ad = createAdBridge(AD.network, AD.ctaUrl);
+  // Adapter selected at compile time via `__AD_NETWORK__`; CTA URL stays a runtime input.
+  const ad = createAdBridge(AD.ctaUrl);
 
   const uiRoot = document.getElementById("ui");
   if (!uiRoot) {

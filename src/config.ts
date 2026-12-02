@@ -1,9 +1,10 @@
-import type { AdNetworkId } from "./types";
-
 const env = import.meta.env;
 
 export const AD = {
-  network: (env.VITE_AD_NETWORK ?? "preview") as AdNetworkId,
+  // Compile-time ad network literal (`__AD_NETWORK__`); see src/ad/bridge.ts.
+  // `AD.network` is informational; adapter selection does not read it at runtime.
+  network: __AD_NETWORK__,
+  // `AD.ctaUrl`, `AD.debug` kept; CTA URL + debug remain runtime inputs.
   ctaUrl: env.VITE_CTA_URL ?? "#",
   debug: Boolean(env.DEV) || new URLSearchParams(globalThis.location?.search ?? "").has("debug"),
 } as const;

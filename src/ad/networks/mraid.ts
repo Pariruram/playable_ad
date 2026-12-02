@@ -65,8 +65,7 @@ export function createMraidAdapter(ctaUrl: string): AdPort {
   }
 
   const openStore = createOnce(() => {
-    const mraid = api();
-    if (!mraid) {
+    if (!api()) {
       console.warn("[ad] MRAID is unavailable");
       return;
     }
@@ -75,7 +74,9 @@ export function createMraidAdapter(ctaUrl: string): AdPort {
       return;
     }
     try {
-      mraid.open(ctaUrl);
+      // `mraid.open(CTA_URL)`; `mraid` is injected by the network on `window`.
+      // Call through `window.mraid.open` so `mraid.open` isn't renamed by minification.
+      globalThis.window!.mraid!.open(ctaUrl);
     } catch (error) {
       console.warn("[ad] MRAID open failed", error);
     }

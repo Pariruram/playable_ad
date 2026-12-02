@@ -53,7 +53,7 @@ must fail the build until it is provided.
     Google/TikTok SDK allowlist.
   - Commit: `build(ad): add network single-file and zip pipeline`
 
-- [ ] **T5.2b — Tree-shake network adapters per build**
+- [x] **T5.2b — Tree-shake network adapters per build**
   - T5.2 output still contains all adapter strings: Meta bundle has `ExitApi`, `FbPlayableAd`,
     `openAppStore`; this risks Meta review (MRAID/other-network code) and bloats the single file.
   - Add compile-time `__AD_NETWORK__` define (`vite.config.js` from `VITE_AD_NETWORK`, dev =
