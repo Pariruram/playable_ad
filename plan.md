@@ -653,3 +653,8 @@ npm run check               # lint + typecheck + unit + build + audit
   TikTok ZIP 940,268 B. No behavior/visual change; nothing trimmed.
 - 2026-12-02: T8.11 planned: independent Seaglass review of controller-completed T8.6/T8.7/T8.8 and
   controller-implemented T8.9 docs, to close the process gap before Stage 8 is declared complete.
+- 2026-12-02: T8.11 review complete (controller-performed with user approval; Seaglass free-limit
+  unavailable): `docs/stage-8-independent-review.md`. Verdict **PASS WITH NOTES**; T8.6/T8.7/T8.8/
+  T8.9/T8.10 accepted. No blocker. Findings: stages still hardcode the singleton bus (should-fix,
+  testability vs DoD), `game-app.ts` 267 lines vs the soft `<150` target, stage-contract tests are
+  compile-time only. External T7.4/CTA/MRAID/audio/Meta items unchanged.

@@ -49,6 +49,10 @@ Verification: `docs/stage-8-verification.md`
   - `CameraDirector` behavior tests + compile-time stage-contract tests.
   - 16 test files / 95 tests.
 
+- [x] **T8.11 — Independent review** (`docs/stage-8-independent-review.md`)
+  - Verdict PASS WITH NOTES; controller-completed work accepted.
+  - Open should-fix: inject `EventBus` into Wash/Finale/StrokeInput for fake-bus tests.
+
 ## Final state
 
 - `src/app.ts`: 2 lines, no gameplay.

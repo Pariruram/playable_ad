@@ -33,7 +33,7 @@ Read `plan.md` §3.7, `docs/stage-8-verification.md`, `tasks/phase-8.md`, `task.
 
 ## Checklist
 
-- [ ] **T8.11 — Independent review**
+- [x] **T8.11 — Independent review**
   - Verify **T8.6** against the washer audit:
     - `build-washer-model.ts` is pure construction (no scene/camera/renderer/environment);
     - `washer-view.ts` preserves `place`/`drip`/`hide`/`render`/`state` math exactly;
