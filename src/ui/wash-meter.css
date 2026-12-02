@@ -1,5 +1,6 @@
 .tracker {
   position: absolute;
+  contain: layout style;
   left: 50%;
   top: max(env(safe-area-inset-top), 1.8vh);
   width: min(clamp(176px, 47vw, 276px), 32vh);

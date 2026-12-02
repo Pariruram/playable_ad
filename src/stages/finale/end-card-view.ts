@@ -16,10 +16,11 @@ export interface EndCardView {
 
 /**
  * Finale end-card view. `.end-card` + `.store-cta` (`t("game.drive")`), `preventDefault`;
- * emits `finale:cta` **once** on the app bus. Appended to `host`.
+ * emits `finale:cta` **once** on the app bus. The `<main>` is appended only when the finale ends,
+ * so the HUD never lives inside a `<main>` layout root.
  */
 export function createEndCardView(host: HTMLElement, bus: EventBus = gameBus): EndCardView {
-  const panel = document.createElement("section");
+  const panel = document.createElement("main");
   panel.className = "end-card";
   panel.hidden = true;
   panel.innerHTML = `<button type="button" class="store-cta">${t("game.drive")}</button>`;
@@ -29,6 +30,7 @@ export function createEndCardView(host: HTMLElement, bus: EventBus = gameBus): E
   }
 
   let fired = false;
+  let appended = false;
   let disposed = false;
 
   function onClick(event: Event): void {
@@ -41,17 +43,20 @@ export function createEndCardView(host: HTMLElement, bus: EventBus = gameBus): E
   }
 
   cta.addEventListener("click", onClick);
-  host.append(panel);
 
   return {
     show(): void {
+      if (!appended) {
+        appended = true;
+        host.append(panel);
+      }
       panel.hidden = false;
     },
     hide(): void {
       panel.hidden = true;
     },
     get visible() {
-      return !panel.hidden;
+      return appended && !panel.hidden;
     },
     dispose(): void {
       if (disposed) {
@@ -60,6 +65,7 @@ export function createEndCardView(host: HTMLElement, bus: EventBus = gameBus): E
       disposed = true;
       cta.removeEventListener("click", onClick);
       panel.remove();
+      appended = false;
     },
   };
 }

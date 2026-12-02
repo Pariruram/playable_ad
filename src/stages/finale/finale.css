@@ -1,5 +1,6 @@
 .end-card {
   position: absolute;
+  contain: layout style;
   inset: 0;
   display: grid;
   place-items: center;

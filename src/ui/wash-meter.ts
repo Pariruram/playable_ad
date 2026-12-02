@@ -122,6 +122,9 @@ export function createWashMeter(root: HTMLElement): WashMeter {
   let tween: { from: number; to: number; start: number; gain: number; burst: boolean } | null =
     null;
   let pop: Animation | undefined;
+  let lastDomAt = 0;
+  let lastVisible: string | null = null;
+  let lastText = "";
   let dropSlot = 0;
 
   function splashDrops(progress: number, gain: number): void {
@@ -158,15 +161,28 @@ export function createWashMeter(root: HTMLElement): WashMeter {
 
   function render(next: number): void {
     shown = next;
-    fillElement.style.visibility = next > 0 ? "visible" : "hidden";
-    for (const dash of dashes) {
-      dash.setAttribute("stroke-dasharray", `${Math.min(next, 100)} 100`);
+    const visible = next > 0 ? "visible" : "hidden";
+    if (visible !== lastVisible) {
+      fillElement.style.visibility = visible;
+      lastVisible = visible;
     }
-    splashElement.setAttribute("visibility", next > 0.15 && next < 99.7 ? "visible" : "hidden");
-    splashElement.setAttribute("transform", `rotate(${next * 3.6} 60 60)`);
-    // Keep the number in sync with the ring: the target is updated by set(), but the visible
-    // value follows the tween. Updating text only here prevents a number jump ahead of the arc.
-    textElement.textContent = String(Math.round(next));
+    // The 52 tick dashes are the expensive DOM writes. Batch them to ~30 Hz; the 420 ms tween
+    // still reads smoothly, but the browser does far less style work per frame.
+    const now = performance.now();
+    if (now - lastDomAt >= 33 || next >= 99.7) {
+      lastDomAt = now;
+      const dash = `${Math.min(next, 100)} 100`;
+      for (const element of dashes) {
+        element.setAttribute("stroke-dasharray", dash);
+      }
+      splashElement.setAttribute("visibility", next > 0.15 && next < 99.7 ? "visible" : "hidden");
+      splashElement.setAttribute("transform", `rotate(${next * 3.6} 60 60)`);
+    }
+    const text = String(Math.round(next));
+    if (text !== lastText) {
+      textElement.textContent = text;
+      lastText = text;
+    }
   }
 
   function set(next: number, motion = true): void {

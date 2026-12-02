@@ -1,5 +1,6 @@
 .ad-tune {
   position: absolute;
+  contain: layout style;
   left: 50%;
   bottom: 0;
   translate: -50% 0;

@@ -36,7 +36,7 @@ Rule: **one task item = one commit**.
 
 ```text
 check:all        PASS  16 files / 97 tests, lint, build:all, audit 4/4
-build            Meta 1,797,365 B; Google/TikTok ZIPs ~944,868/944,991 B
+build            Meta 1,797,562 B; Google/TikTok ZIPs ~944,947/945,070 B
 test:e2e         PASS  1 test, ~1.2 min (was ~2.1 min)
 perf probe       input dispatch 2.5–3.2 ms for 400 moves; no gameplay long tasks;
                  max boot long task 165 ms (was 507–883 ms)
@@ -56,5 +56,7 @@ portrait shot    car + garage visible; roof/lamps no longer cover the view
   (`envMap: [64,64]` at runtime), not PMREM output.
 - Window/quality resizes are applied before the draw; screencast probe found no dark frame.
 - `rayHit` uses viewport dimensions directly; no per-point `getBoundingClientRect` layout.
+- HUD root is a `<div>`; `<main>` exists only for the finale end-card/CTA. Meter SVG writes are
+  batched to ~30 Hz; HUD panels use `contain: layout style`.
 - Touch wash scoring uses a 96² view target (desktop 144²); async readback copy is 2.25× smaller.
 - Baked lighting/AO, tune-part prebuild and render-on-demand remain optional follow-ups.
