@@ -658,3 +658,5 @@ npm run check               # lint + typecheck + unit + build + audit
   T8.9/T8.10 accepted. No blocker. Findings: stages still hardcode the singleton bus (should-fix,
   testability vs DoD), `game-app.ts` 267 lines vs the soft `<150` target, stage-contract tests are
   compile-time only. External T7.4/CTA/MRAID/audio/Meta items unchanged.
+- 2026-12-02: T8.12 planned: inject `EventBus` into `WashStage`, `FinaleStage`, end-card and
+  `StrokeInput` (default `gameBus`) and pass the app bus from `game-app.ts`; resolves T8.11 finding 1.
