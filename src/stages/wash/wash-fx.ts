@@ -7,8 +7,8 @@ import {
   Vector3,
 } from "three";
 import type { Camera, Scene, WebGLRenderer } from "three";
-import { createWasher } from "./washer";
-import type { WasherState } from "./washer";
+import { createWasher } from "./washer-view";
+import type { WasherState } from "./washer-view";
 
 interface Drop {
   p: Vector3;
@@ -271,6 +271,7 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
       scene.remove(pool);
       pool.geometry.dispose();
       poolMaterial.dispose();
+      washer.dispose();
     },
   };
 }

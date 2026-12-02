@@ -5,22 +5,18 @@ import {
   ExtrudeGeometry,
   Group,
   HemisphereLight,
-  MathUtils,
   Mesh,
   MeshPhysicalMaterial,
-  OrthographicCamera,
-  Scene,
   Shape,
   SphereGeometry,
   TubeGeometry,
   Vector3,
 } from "three";
-import type { BufferGeometry, Material, Texture } from "three";
+import type { BufferGeometry, Light, Material } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import type { WebGLRenderer } from "three";
 
-interface Bead {
+export interface Bead {
   o: Mesh;
   born: number;
   x: number;
@@ -29,47 +25,34 @@ interface Bead {
   size: number;
 }
 
-export interface WasherState {
-  drops: number;
-  nozzleZ: number;
-}
-
-export interface Washer {
-  place(
-    w: number,
-    h: number,
-    x: number,
-    y: number,
-    angle: number,
-    scale: number,
-    pitch: number,
-  ): [number, number];
-  hide(): void;
-  render(renderer: WebGLRenderer): void;
-  drip(now: number, on: boolean): void;
-  state(): WasherState;
+export interface WasherModel {
+  root: Group;
+  tilt: Group;
+  gun: Group;
+  nozzle: Group;
+  beads: Bead[];
+  beadGeometry: SphereGeometry;
+  beadMaterial: MeshPhysicalMaterial;
+  lights: Light[];
+  materials: Material[];
+  geometries: BufferGeometry[];
+  dispose(): void;
 }
 
 // First-person prop. Unit length in this small scene is an authored screen unit;
 // the nozzle is a real anchor on the mesh, so the projected jet stays attached.
-export function createWasher(environment: Texture | null): Washer {
-  const scene = new Scene();
-  const camera = new OrthographicCamera(0, 1, 1, 0, 1, 2200);
-  camera.position.z = 900;
-  scene.environment = environment;
-  scene.environmentIntensity = 0.66;
-
+// Pure THREE construction: no Scene, camera, renderer or environment.
+export function buildWasherModel(): WasherModel {
   const hemi = new HemisphereLight("#f5faff", "#4a546e", 1.7);
   const white = new DirectionalLight("#fff1d2", 3.15);
   const blue = new DirectionalLight("#78dcff", 2.15);
   white.position.set(-110, 180, 150);
   blue.position.set(120, 70, -100);
-  scene.add(hemi, white, blue);
+  const lights: Light[] = [hemi, white, blue];
 
   const root = new Group();
   const tilt = new Group();
   const gun = new Group();
-  scene.add(root);
   root.add(tilt);
   tilt.add(gun);
   gun.rotation.y = -0.53;
@@ -92,6 +75,18 @@ export function createWasher(environment: Texture | null): Washer {
   const fabric = mat("#344d72", 0.72);
   const finger = mat("#4d6689", 0.68);
   const pad = mat("#607d9f", 0.65);
+  const materials: Material[] = [
+    plastic,
+    edge,
+    black,
+    yellow,
+    gold,
+    steel,
+    rubber,
+    fabric,
+    finger,
+    pad,
+  ];
 
   function mesh(geometry: BufferGeometry, material: Material, x = 0, y = 0, z = 0): Mesh {
     const object = new Mesh(geometry, material);
@@ -295,7 +290,6 @@ export function createWasher(environment: Texture | null): Washer {
   });
   const beads: Bead[] = Array.from({ length: 5 }, () => {
     const object = new Mesh(beadGeometry, beadMaterial);
-    scene.add(object);
     object.visible = false;
     return { o: object, born: -Infinity, x: 0, y: 0, z: 0, size: 0 };
   });
@@ -304,12 +298,32 @@ export function createWasher(environment: Texture | null): Washer {
   // `root`, `tilt`, `gun`, `nozzle` and the animated `beads` (scene children) are untouched; materials stay shared.
   mergeStaticGunMeshes();
 
-  const point = new Vector3();
-  let width = 0;
-  let height = 0;
-  let nextDrip = 0;
-  let slot = 0;
-  let drops = 0;
+  // Merged geometries now live in `gun`; originals and per-piece copies were disposed during the merge.
+  const geometries: BufferGeometry[] = [];
+  gun.traverse((object) => {
+    if (object instanceof Mesh) {
+      geometries.push(object.geometry);
+    }
+  });
+
+  let disposed = false;
+  function dispose(): void {
+    if (disposed) {
+      return;
+    }
+    disposed = true;
+    for (const geometry of geometries) {
+      geometry.dispose();
+    }
+    beadGeometry.dispose();
+    for (const material of materials) {
+      material.dispose();
+    }
+    beadMaterial.dispose();
+    for (const light of lights) {
+      light.dispose();
+    }
+  }
 
   function mergeStaticGunMeshes(): void {
     const staticMeshes = gun.children.filter((child): child is Mesh => child instanceof Mesh);
@@ -378,89 +392,17 @@ export function createWasher(environment: Texture | null): Washer {
       .join(",");
   }
 
-  function place(
-    w: number,
-    h: number,
-    x: number,
-    y: number,
-    angle: number,
-    scale: number,
-    pitch: number,
-  ): [number, number] {
-    if (w !== width || h !== height) {
-      width = w;
-      height = h;
-      camera.right = w;
-      camera.top = h;
-      camera.updateProjectionMatrix();
-    }
-    root.visible = true;
-    root.position.set(x, h - y, 0);
-    root.rotation.z = -angle;
-    root.scale.setScalar(scale);
-    // Orthographic viewmodel camera is on +Z: the barrel runs away from it, into the car.
-    tilt.rotation.x = -pitch;
-    nozzle.getWorldPosition(point);
-    return [point.x, h - point.y];
-  }
-
-  function drip(now: number, on: boolean): void {
-    if (on && (!nextDrip || now >= nextDrip)) {
-      const drop = beads[slot++ % beads.length];
-      drop.born = now;
-      drop.x = point.x;
-      drop.y = point.y - 2;
-      drop.z = point.z;
-      drop.size = MathUtils.clamp(width * 0.005, 2.5, 4.5);
-      nextDrip = now + 470 + Math.random() * 420;
-    }
-    if (!on) {
-      nextDrip = 0;
-    }
-    drops = 0;
-    for (const drop of beads) {
-      const age = (now - drop.born) / 1000;
-      drop.o.visible = age < 0.58;
-      if (!drop.o.visible) {
-        continue;
-      }
-      drops++;
-      const grow = Math.min(1, 0.16 + age * 9);
-      const radius = drop.size * grow * Math.min(1, (0.58 - age) * 11);
-      drop.o.position.set(drop.x - 13 * age, drop.y - 32 * age - 425 * age * age, drop.z + 4);
-      drop.o.scale.set(radius, radius * (1.12 + 2.1 * age), radius);
-    }
-  }
-
-  function hide(): void {
-    root.visible = false;
-    nextDrip = 0;
-    drops = 0;
-    for (const drop of beads) {
-      drop.born = -Infinity;
-      drop.o.visible = false;
-    }
-  }
-
-  function render(renderer: WebGLRenderer): void {
-    if (!root.visible) {
-      return;
-    }
-    const autoClear = renderer.autoClear;
-    renderer.autoClear = false;
-    try {
-      renderer.clearDepth();
-      renderer.render(scene, camera);
-    } finally {
-      renderer.autoClear = autoClear;
-    }
-  }
-
   return {
-    place,
-    hide,
-    render,
-    drip,
-    state: () => ({ drops, nozzleZ: point.z }),
+    root,
+    tilt,
+    gun,
+    nozzle,
+    beads,
+    beadGeometry,
+    beadMaterial,
+    lights,
+    materials,
+    geometries,
+    dispose,
   };
 }

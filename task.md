@@ -14,7 +14,7 @@ pure model builder and a view; the `Washer` API consumed by `wash-fx` stays iden
 
 ## Checklist
 
-- [ ] **T8.6 — Split washer model and view**
+- [x] **T8.6 - Split washer model and view**
   - Create `src/stages/wash/build-washer-model.ts`:
     - pure THREE construction: materials (`MeshPhysicalMaterial` clearcoat `0.23` / roughness `0.35`),
       `mesh`/`round`/`cyl`/`shape`/`tube` helpers, lance, nozzle `Group` at `y=152`, housing,
