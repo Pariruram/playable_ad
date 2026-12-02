@@ -1,116 +1,85 @@
-# Stage 5 — Build + audit
+# Stage 6 — Tests + docs
 
-Active stage: **5 of 7**  
+Active stage: **6 of 7**  
 Plan: `plan.md`  
-Previous: Stage 4 complete (`e730c78`)  
+Previous: Stage 5 complete (`c7ec700`)  
 Subagent model: **`opencode/seaglass-alpha-free`**  
 Rule: **one checklist item = one commit**.
 
 ## Context
 
-Stage 4 result: GLB 701,908 B; JS 777.30 kB / 207.62 kB gzip; atlas PNG 80,682 B;
-draw calls 37 idle/front, 26 turn; tests 28/28.
+Stage 5 artifacts: Meta 1,772,385 B; Google ZIP 935,734 B; TikTok ZIP 935,854 B;
+audit 5/5; 9 unit files / 37 tests. Playwright browsers are installed locally
+(`chromium-1248`, `chromium_headless_shell-1248`) but `@playwright/test` is not a dependency.
 
-Stage 5 turns the app into network packages:
-
-- one self-contained HTML for Meta / Unity / AppLovin;
-- a ZIP (or inline HTML) for Google, with `exitapi.js`;
-- a TikTok ZIP with `config.json` and the TikTok SDK;
-- no external assets, no localStorage, no autoplay sound, CTA exactly once;
-- a build-time audit that fails on regressions.
-
-`CTA_URL` remains **TBD**. Meta/Google/TikTok do not need it; MRAID (Unity/AppLovin)
-must fail the build until it is provided.
+Stage 6 adds E2E coverage, fills unit gaps, adds CI and a real README. `CTA_URL` remains TBD;
+MRAID builds stay skipped.
 
 ## Checklist
 
-- [x] **T5.1 — Embedded runtime assets + build defines**
-  - Add `#ad-atlas-data` support to `loadAtlasCoverage()` (base64/data URI) alongside the existing
-    `#ad-car-data`.
-  - Add `__AD_PACKAGE__` (`single` | `zip` | `dev`) build define. In `single`, the network `fetch`
-    paths in `assets.ts` / atlas loader must be tree-shaken; in `zip`/dev they stay.
-  - Generate a lossless WebP coverage variant for the Meta single build:
-    `public/models/coupe-atlas.webp` ≈ 37.6 KB (PNG 80.7 KB). Keep PNG for ZIP/dev.
-  - `vite.config.js` defines `__AD_PACKAGE__` from `process.env.AD_PACKAGE` (dev = `dev`).
-  - Acceptance: dev still loads PNG; a temporary embedded HTML (or build harness) loads GLB + WebP
-    with zero network requests; typecheck/test/lint/build.
-  - Commit: `feat(build): support embedded car and atlas assets`
+- [ ] **T6.1 — Unit coverage for FSM, progress and content**
+  - Add Vitest tests for `src/core/fsm.ts` (guards/transitions, no illegal moves),
+    `src/ad/cta.ts` already covered; progress mapping (`ENOUGH`, 50/100, baseline) as a pure helper
+    if practical; `src/content.ts` keys and RU strings.
+  - Keep tests deterministic and fast; no browser/WebGL.
+  - Acceptance: `npm run test` green; new tests fail if a transition/guard is removed.
+  - Commit: `test(core): cover fsm progress and content`
 
-- [x] **T5.2 — `scripts/build-ad.mjs` single/ZIP pipeline**
-  - Build with Vite to a temp dir, then inline JS/CSS/GLB/atlas into one HTML.
-  - Network variants:
-    - `google`: exitapi script in head; ZIP with `index.html`;
-    - `meta`: single HTML, no external refs;
-    - `tiktok`: single HTML/ZIP + `config.json` (`Playable_orientation: 0`) + TikTok SDK before
-      the app script;
-    - `unity` / `applovin`: single HTML, MRAID injected by network, no SDK script;
-    - `preview`: local HTML for QA.
-  - Output `dist/ad/<network>/index.html` and `dist/ad/<network>.zip` where applicable.
-  - `--network`, `--cta`, `--package` flags. `--cta` defaults to `#`; MRAID build must fail without
-    a real URL. Meta/Google/TikTok ignore the URL.
-  - Add scripts: `build:ad`, `build:all`.
-  - Acceptance: each build succeeds; Meta single HTML size reported; no external refs except
-    Google/TikTok SDK allowlist.
-  - Commit: `build(ad): add network single-file and zip pipeline`
+- [ ] **T6.2 — Playwright E2E for the production Meta HTML**
+  - Add `@playwright/test` as a devDependency (use the installed `chromium-1248` browser; no extra
+    browser download if possible).
+  - Add `playwright.config.ts` (headless, `--use-gl=swiftshader`, one worker, file:// or static server)
+    and `tests/e2e/playable.spec.ts`.
+  - Test `dist/ad/meta/index.html`:
+    - loader hidden, canvas present, no console errors;
+    - zero `http(s)` requests after load (data/blob/file only);
+    - no writes to localStorage (stub/setItem counter);
+    - full flow via real pointer input: idle → tap → wash → turn → tune ×3 → end card CTA;
+    - CTA stub `FbPlayableAd.onCTAClick` called exactly once.
+  - Add `test:e2e` script; document that `npm run build:all` must run first.
+  - Acceptance: test passes locally; no flake in two consecutive runs.
+  - Commit: `test(e2e): cover production playable flow`
 
-- [x] **T5.2b — Tree-shake network adapters per build**
-  - T5.2 output still contains all adapter strings: Meta bundle has `ExitApi`, `FbPlayableAd`,
-    `openAppStore`; this risks Meta review (MRAID/other-network code) and bloats the single file.
-  - Add compile-time `__AD_NETWORK__` define (`vite.config.js` from `VITE_AD_NETWORK`, dev =
-    `preview`), switch `createAdBridge` on that literal, and update `app.ts`/tests.
-  - Verify per network:
-    - Meta: no `ExitApi`, no `mraid.open`, no `openAppStore`;
-    - Google: no `FbPlayableAd`, no `mraid.open`, no `openAppStore`;
-    - TikTok: no `ExitApi`, no `FbPlayableAd`, no `mraid.open`;
-    - Unity/AppLovin: only `mraid.open`.
-  - Acceptance: `npm run build:ad` per network; grep evidence; typecheck/test/lint/build.
-  - Commit: `build(ad): tree-shake network adapters per build`
+- [ ] **T6.3 — CI + aggregate checks**
+  - Add `.github/workflows/ci.yml`:
+    - Node 22, `npm ci`, `build:all`, `audit:ad`, `typecheck`, `test`, `lint`,
+      `npx playwright install --with-deps chromium`, `test:e2e`.
+  - Add `check:all` script = typecheck + test + lint + build:all + audit.
+  - Add `format:check` (Prettier check) and include in CI.
+  - Acceptance: workflow file is valid YAML; local `npm run check:all` passes.
+  - Commit: `ci: add full playable check pipeline`
 
-- [x] **T5.3 — `scripts/audit-playable.mjs`**
-  - Per network, check:
-    - size cap: Meta ≤1.8 MB target (hard 2 MB), others ≤5 MB; ZIP ≤512 files;
-    - single HTML has no `<script src>`/`<link href>` except the network SDK allowlist;
-    - no external `http(s)://` asset URLs; Google exitapi/TikTok SDK explicitly allowlisted;
-    - no `localStorage`/`sessionStorage`/`document.cookie`/`indexedDB`/`eval`/`new Function`;
-    - CTA call present exactly once (`ExitApi.exit`, `FbPlayableAd.onCTAClick`, `mraid.open`,
-      `openAppStore`);
-    - `ad.orientation`, UTF-8, doctype/html/body, no source maps;
-    - Google explicit closing tags for inline SVG.
-  - A runtime network check (no requests after load) is preferred; use the in-app browser/Playwright
-    only if it stays deterministic.
-  - Failure must exit non-zero; write `dist/ad/report.json`.
-  - Acceptance: audit passes the built variants; deliberately broken fixture fails.
-  - Commit: `build(ad): add playable compliance audit`
+- [ ] **T6.4 — README + architecture docs**
+  - Root `README.md`: what the ad is, stack (three.js WebGL), commands (`dev`, `build:ad`,
+    `build:all`, `audit:ad`, `assets:optimize`, `assets:atlas`, `test`, `test:e2e`), network matrix,
+    size budgets, CTA_URL policy, architecture tree, QA checklist.
+  - Update `design.md` only if it contradicts the final implementation; do not rewrite art direction.
+  - Add short `docs/network-matrix.md` if README gets too long.
+  - Acceptance: a new developer can build/audit/test without reading chat history.
+  - Commit: `docs: add production readme and network matrix`
 
-- [x] **T5.4 — Build all variants + package report**
-  - Run `build:all` with `CTA_URL` placeholder for non-MRAID; MRAID either skipped with a clear
-    reason or built with a supplied URL.
-  - Record sizes: Meta HTML, Google ZIP, TikTok ZIP, Unity/AppLovin HTML.
-  - If Meta >1.8 MB, stop and report the exact components; do not silently relax the budget.
-  - Acceptance: artifacts + `report.json`; full-flow smoke on the Meta/preview HTML.
-  - Commit: `build(ad): package all network variants`
-
-- [x] **T5.5 — Stage 5 verification**
-  - `docs/stage-5-verification.md`: commands, artifact sizes, audit output, runtime smoke, known
-    gaps (`CTA_URL`, device previews, Playwright E2E).
-  - Archive `task.md` to `tasks/phase-5.md`; update `plan.md` change log.
-  - Commit: `docs: record stage 5 build and audit`
+- [ ] **T6.5 — Stage 6 verification**
+  - `docs/stage-6-verification.md`: test counts, E2E result, CI/check output, README links, known gaps.
+  - Archive `task.md` to `tasks/phase-6.md`; update `plan.md` change log.
+  - Commit: `docs: record stage 6 test and docs pass`
 
 ## Verification commands
 
 ```bash
-npm run build:ad -- --network=meta --cta=#
-npm run build:ad -- --network=google --cta=#
-npm run build:ad -- --network=tiktok --cta=#
 npm run build:all
-node scripts/audit-playable.mjs
+npm run audit:ad
+npm run test
+npm run test:e2e
+npm run typecheck
+npm run lint
+npm run format:check
+npm run check:all
 ```
 
 ## Notes / risks
 
-- Meta single HTML is tight. PNG atlas -> WebP saves ~43 KB; keep it lossless.
-- `three` loaders contain internal `fetch` strings; audit by **runtime network requests** and external
-  URLs, not by a blanket `fetch` grep.
-- Do not ship `window.__ad`, preview `window.open`, or dev tests in release HTML.
-- MRAID needs a real `CTA_URL`; never invent one.
-- One writer per file; no two subagents editing `package.json` or `app.ts` concurrently.
+- Playwright must not add a second browser download if `chromium-1248` matches `@playwright/test`.
+- E2E on SwiftShader is slower; use generous timeouts and one worker.
+- Do not test MRAID CTA without a real `CTA_URL`; use Meta for CTA-once.
+- Keep `dist/` gitignored; E2E builds it in CI/local.
+- One writer per file; no two subagents editing `package.json` concurrently.
