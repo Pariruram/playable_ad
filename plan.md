@@ -807,8 +807,8 @@ npm run check               # lint + typecheck + unit + build + audit
   background image (SVG removed from DOM); only the progress arc is Canvas2D, `%` text updates
   ≤10 Hz. No per-frame SVG/DOM writes. E2E targets `canvas[data-engine]` now that the meter has its
   own canvas. Tracker spawn animation moved to `.wm-scale`, so the tracker bbox stays fixed; the
-  end-card entrance animation was removed to keep Playwright's click target stable. Final Meta
-  1,801,749 B; Google ZIP 946,512 B; TikTok ZIP 946,623 B (audit 4/4).
+  end-card entrance keeps only an opacity fade (scale removed) so Playwright's click target stays
+  stable. Final Meta 1,801,830 B; Google ZIP 946,537 B; TikTok ZIP 946,654 B (audit 4/4).
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.
