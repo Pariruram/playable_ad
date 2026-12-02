@@ -138,14 +138,10 @@ export async function createGameApp(
     hud.setTrackerVisible(true);
     if (!reduced.matches) {
       const trackerScale = hud.tracker.querySelector<HTMLElement>(".wm-scale");
-      trackerScale?.animate(
-        [
-          { opacity: 0, scale: 0.84 },
-          { opacity: 1, scale: 1.035, offset: 0.7 },
-          { opacity: 1, scale: 1 },
-        ],
-        { duration: 385, easing: "ease-out" },
-      );
+      trackerScale?.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: 385,
+        easing: "ease-out",
+      });
     }
   };
 

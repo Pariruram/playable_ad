@@ -140,8 +140,7 @@ export function createWashMeter(root: HTMLElement): WashMeter {
   let lastTextAt = 0;
   let shown = 0;
   let value = 0;
-  let pop: Animation | undefined;
-  let tween: { from: number; to: number; start: number; gain: number } | null = null;
+  let tween: { from: number; to: number; start: number } | null = null;
   let arcDirty = true;
 
   const markDirty = () => {
@@ -220,28 +219,15 @@ export function createWashMeter(root: HTMLElement): WashMeter {
     if (next === value) {
       return;
     }
-    const gain = next - value;
     value = next;
     root.setAttribute("aria-valuenow", String(next));
     root.dataset.full = String(next === 100);
     root.dataset.three = String(next >= 100);
-    tween = motion ? { from: shown, to: next, start: performance.now(), gain } : null;
+    tween = motion ? { from: shown, to: next, start: performance.now() } : null;
     if (!motion) {
       shown = next;
       drawArc(next);
       writeText();
-    }
-    if (gain > 0) {
-      pop?.cancel();
-      pop = scaleElement.animate(
-        [
-          { transform: "scale(1)" },
-          { transform: `scale(${1 + Math.min(0.104, 0.043 + gain * 0.004)})`, offset: 0.25 },
-          { transform: "scale(.991)", offset: 0.69 },
-          { transform: "scale(1)" },
-        ],
-        { duration: 350, easing: "cubic-bezier(.22,.72,.4,1)" },
-      );
     }
   }
 
@@ -266,8 +252,6 @@ export function createWashMeter(root: HTMLElement): WashMeter {
 
   function dispose(): void {
     globalThis.removeEventListener("resize", markDirty);
-    pop?.cancel();
-    pop = undefined;
   }
 
   render(0);
