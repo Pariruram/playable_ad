@@ -1,32 +1,12 @@
-import {
-  DynamicDrawUsage,
-  InstancedMesh,
-  MeshBasicMaterial,
-  Object3D,
-  SphereGeometry,
-  Vector3,
-} from "three";
+import { Vector3 } from "three";
 import type { Camera, Scene, WebGLRenderer } from "three";
 import { createWasher } from "./washer-view";
 import type { WasherState } from "./washer-view";
+import { createWashOverlayView } from "./wash-overlay-view";
+import type { WashFxElements } from "./wash-overlay-view";
+import { createWashParticles, projectToCss } from "./wash-particles";
 
-interface Drop {
-  p: Vector3;
-  v: Vector3;
-  life: number;
-  max: number;
-  scale: number;
-}
-
-export interface WashFxElements {
-  jet: SVGElement;
-  water: SVGElement;
-  spray: SVGElement;
-  core: SVGElement;
-  flow: SVGElement;
-  sparks: HTMLElement;
-  shine: HTMLElement;
-}
+export type { WashFxElements } from "./wash-overlay-view";
 
 export interface WashFxState extends WasherState {
   visible: boolean;
@@ -47,37 +27,30 @@ export interface WashFx {
   dispose(): void;
 }
 
+/** Eight world-space win glints (projected with the live camera). */
+const GLINT_PLACES: ReadonlyArray<readonly [number, number, number]> = [
+  [-0.8, 1.24, 1.57],
+  [0.62, 1.35, 1.74],
+  [-0.48, 1.89, 0.13],
+  [-1.12, 0.87, 0.53],
+  [0.56, 1.81, 0.5],
+  [-0.76, 1.11, -1.37],
+  [0.36, 1.09, 1.96],
+  [-0.68, 1.75, 0.62],
+];
+
+/**
+ * Wash FX composition: washer orchestration + SVG overlay + 3D spray particles.
+ * Public `WashFx` surface consumed by `WashStage` is unchanged.
+ */
 export function createWashFx(scene: Scene, camera: Camera, elements: WashFxElements): WashFx {
   const washer = createWasher(scene.environment);
-  const { jet, water, spray, core, flow, sparks: sparkHost, shine } = elements;
+  const overlay = createWashOverlayView(elements);
+  const particles = createWashParticles(scene);
 
-  const count = 84;
-  const drops: Drop[] = Array.from({ length: count }, () => ({
-    p: new Vector3(),
-    v: new Vector3(),
-    life: 0,
-    max: 0,
-    scale: 0,
-  }));
-  const temp = new Object3D();
-  const up = new Vector3(0, 1, 0);
-  const poolMaterial = new MeshBasicMaterial({
-    color: "#a6efff",
-    transparent: true,
-    opacity: 0.83,
-    depthWrite: false,
-  });
-  const pool = new InstancedMesh(new SphereGeometry(1, 7, 5), poolMaterial, count);
-  pool.instanceMatrix.setUsage(DynamicDrawUsage);
-  pool.count = 0;
-  pool.renderOrder = 4;
-  pool.frustumCulled = false;
-  scene.add(pool);
-
-  const point = new Vector3();
-  const fly = new Vector3();
+  const projection = new Vector3();
+  const glintPoint = new Vector3();
   const idleAim = new Vector3(0, 1.05, 0);
-  let dropIndex = 0;
   let last = 0;
   let emit = 0;
   let visible = false;
@@ -86,30 +59,10 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
   let handleY = 0;
   let angle = 0;
   let pitch = 0.46;
+  let disposed = false;
 
-  const project = (position: Vector3): [number, number] => {
-    point.copy(position).project(camera);
-    return [(point.x * 0.5 + 0.5) * innerWidth, (0.5 - point.y * 0.5) * innerHeight];
-  };
-
-  function burst(at: Vector3, toward: Vector3, density: number): void {
-    for (let index = 0; index < density; index++) {
-      const drop = drops[dropIndex++ % count];
-      drop.max = drop.life = 0.2 + Math.random() * 0.33;
-      drop.scale = 0.013 + Math.random() * 0.026;
-      drop.p.copy(at).addScaledVector(toward, 0.045);
-      drop.v
-        .copy(toward)
-        .multiplyScalar(0.38 + Math.random() * 1.25)
-        .add(
-          fly.set(
-            (Math.random() - 0.5) * 2.7,
-            0.48 + Math.random() * 1.93,
-            (Math.random() - 0.5) * 2.5,
-          ),
-        );
-    }
-  }
+  const project = (position: Vector3, width: number, height: number): [number, number] =>
+    projectToCss(camera, position, width, height, projection);
 
   function frame(
     now: number,
@@ -119,6 +72,9 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
     screen: [number, number] | null,
     idle = false,
   ): void {
+    if (disposed) {
+      return;
+    }
     const width = innerWidth;
     const height = innerHeight;
     const dt = Math.min(0.045, Math.max(0, (now - (last || now)) / 1000));
@@ -127,7 +83,11 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
     if (canWash) {
       const nozzleWidth = Math.min(126, Math.max(72, width * 0.2), height * 0.242);
       const scale = (2 * nozzleWidth) / 112;
-      const aim = impact ? project(impact) : active && screen ? screen : project(idleAim);
+      const aim = impact
+        ? project(impact, width, height)
+        : active && screen
+          ? screen
+          : project(idleAim, width, height);
       const [targetX, targetY] = aim;
       const sway = idle ? Math.sin(now * 0.0024) : 0;
       const bob = idle ? Math.cos(now * 0.0038) : 0;
@@ -156,41 +116,10 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
       visible = true;
       washer.drip(now, idle);
 
-      if (active && aim) {
-        const [x, y] = aim;
-        const dx = x - tipX;
-        const dy = y - tipY;
-        const length = Math.hypot(dx, dy);
-        if (length > 7) {
-          const px = -dy / length;
-          const py = dx / length;
-          const spread = Math.min(17, 3.5 + length * 0.047);
-          const spreadMid = spread * 0.35;
-          const bend = Math.sin(now * 0.023) * 2.1;
-          const midX = tipX + dx * 0.54;
-          const midY = tipY + dy * 0.54;
-          const center = `M ${tipX} ${tipY} Q ${midX + px * bend} ${midY + py * bend} ${x} ${y}`;
-          jet.setAttribute("viewBox", `0 0 ${width} ${height}`);
-          for (const [attribute, value] of [
-            ["x1", tipX],
-            ["x2", x],
-            ["y1", tipY],
-            ["y2", y],
-          ] as const) {
-            water.setAttribute(attribute, String(value));
-          }
-          core.setAttribute("d", center);
-          flow.setAttribute("d", center);
-          spray.setAttribute(
-            "d",
-            `M ${tipX} ${tipY} Q ${midX + px * spreadMid} ${midY + py * spreadMid} ${x + px * spread} ${y + py * spread} L ${x - px * spread} ${y - py * spread} Q ${midX - px * spreadMid} ${midY - py * spreadMid} ${tipX} ${tipY} Z`,
-          );
-          jet.removeAttribute("hidden");
-        } else {
-          jet.setAttribute("hidden", "");
-        }
+      if (active) {
+        overlay.setJet({ width, height, tipX, tipY, x: aim[0], y: aim[1], now });
       } else {
-        jet.setAttribute("hidden", "");
+        overlay.hideJet();
       }
 
       if (impact && active) {
@@ -198,7 +127,7 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
         if (emit > 0.022 || !shown) {
           emit = 0;
           const toward = camera.position.clone().sub(impact).normalize();
-          burst(impact, toward, 7);
+          particles.burst(impact, toward, 7);
         }
         shown = 1;
       } else {
@@ -206,60 +135,24 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
       }
     } else {
       washer.hide();
-      jet.setAttribute("hidden", "");
+      overlay.hideJet();
       visible = false;
       shown = 0;
     }
 
-    let rendered = 0;
-    for (const drop of drops) {
-      if (drop.life <= 0) {
-        continue;
-      }
-      drop.life -= dt;
-      if (drop.life <= 0) {
-        continue;
-      }
-      drop.p.addScaledVector(drop.v, dt);
-      drop.v.y -= dt * 6;
-      const size = drop.scale * Math.min(1, (drop.life / drop.max) * 2.7);
-      temp.position.copy(drop.p);
-      temp.scale.set(size, size * 1.48, size);
-      temp.quaternion.setFromUnitVectors(up, fly.copy(drop.v).normalize());
-      temp.updateMatrix();
-      pool.setMatrixAt(rendered++, temp.matrix);
-    }
-    pool.count = rendered;
-    if (rendered) {
-      pool.instanceMatrix.needsUpdate = true;
-    }
+    particles.update(dt);
   }
 
   function celebration(): void {
-    shine.hidden = false;
-    const places: Array<[number, number, number]> = [
-      [-0.8, 1.24, 1.57],
-      [0.62, 1.35, 1.74],
-      [-0.48, 1.89, 0.13],
-      [-1.12, 0.87, 0.53],
-      [0.56, 1.81, 0.5],
-      [-0.76, 1.11, -1.37],
-      [0.36, 1.09, 1.96],
-      [-0.68, 1.75, 0.62],
-    ];
-    places.forEach((position, index) => {
-      const element = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      element.setAttribute("viewBox", "0 0 30 30");
-      element.classList.add("glint");
-      element.innerHTML =
-        '<path fill="currentColor" d="M15 0Q17 12 30 15Q17 17 15 30Q12 17 0 15Q12 12 15 0Z"></path>';
-      const [x, y] = project(new Vector3(...position));
-      element.style.left = `${x}px`;
-      element.style.top = `${y}px`;
-      element.style.setProperty("--s", `${index % 3 === 0 ? 56 : index % 3 === 1 ? 30 : 39}px`);
-      element.style.setProperty("--d", `${0.06 + index * 0.11}s`);
-      sparkHost.append(element);
-    });
+    if (disposed) {
+      return;
+    }
+    const width = innerWidth;
+    const height = innerHeight;
+    const projected = GLINT_PLACES.map(([x, y, z]) =>
+      project(glintPoint.set(x, y, z), width, height),
+    );
+    overlay.celebrate(projected);
   }
 
   return {
@@ -268,9 +161,12 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
     render: (renderer) => washer.render(renderer),
     state: () => ({ ...washer.state(), visible }),
     dispose() {
-      scene.remove(pool);
-      pool.geometry.dispose();
-      poolMaterial.dispose();
+      if (disposed) {
+        return;
+      }
+      disposed = true;
+      particles.dispose();
+      overlay.dispose();
       washer.dispose();
     },
   };

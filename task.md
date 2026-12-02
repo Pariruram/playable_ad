@@ -14,7 +14,7 @@ particles system, and a slim composition. `WashFx` API used by `WashStage` must 
 
 ## Checklist
 
-- [ ] **T8.7 — Split wash overlay and particles**
+- [x] **T8.7 — Split wash overlay and particles**
   - Create `src/stages/wash/wash-overlay-view.ts`:
     - `WashFxElements` (jet/water/spray/core/flow/sparks/shine) moved/exported.
     - `setJet(frame)` / `hideJet()` with exact `viewBox`, `water` attrs `x1,x2,y1,y2`,
