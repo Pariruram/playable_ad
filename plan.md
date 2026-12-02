@@ -388,3 +388,29 @@ npm run check               # lint + typecheck + unit + build + audit
   SwiftShader**; **JS-budget exception: plan §5 JS-minified ≤600 KB not met (JS minified ~776 KB) but binding Meta
   single HTML 1,772,554 B ≤1.8 MB cap met** (not hidden; `docs/stage-6-verification.md`). No source/asset/package
   changes; not pushed; no worktrees.
+- 2026-12-02: **Stage 7 automated complete** (three docs commits; T7.1 `docs: record final automated qa`; T7.2
+  `docs: add manual playable qa checklist`; T7.3 `docs: record stage 7 final qa`); **manual sign-off pending (T7.4)**.
+  Final QA. Clean `dist/ad`; `npm run build:all`, `npm run audit:ad`, `npm run format:check`, `npm run check:all`,
+  `npm run test:e2e` all **exit 0** on 2026-12-02 (Node v22.14.0); **no stale network artifacts**. `npm run check:all`
+  = typecheck + **Vitest 12 test files / 60 tests** + lint + `build:all` + `audit:ad`; `format:check` `src/tests/scripts`
+  green. **`npm run audit:ad` 4/4 PASS** (google/meta/preview/tiktok; `dist/ad/report.json` total=4 passed=4 failed=0);
+  **Playwright E2E 1 passed ~2.1 min** (`production Meta playable: no network, full flow, CTA once`; zero http(s); no
+  localStorage; `FbPlayableAd.onCTAClick` **once**; no console errors). Clean `npm run build:all` artifacts (bytes):
+  Meta `dist/ad/meta/index.html` **1,772,554 B** (≤1.8 MB; hard 2 MB; build hard-stop >1.8 MB); Google
+  `dist/ad/google.zip` **935,800 B / 1 file** + `dist/ad/google/index.html` **1,830,701 B**; TikTok
+  `dist/ad/tiktok.zip` **935,921 B / 2 files** + `dist/ad/tiktok/index.html` **1,830,728 B** + `config.json`
+  `Playable_orientation=0`; preview `dist/ad/preview/index.html` **1,830,149 B**. App JS minified ~774.5-775.0 kB +
+  CSS 9,207 B; base64 GLB 935,938 B (raw 701,908 B); embedded atlas Meta WebP 50,264 B / PNG 107,904 B; SDK tag
+  0/93/108 B. **MRAID Unity/AppLovin skipped** (`[unity] SKIPPED (MRAID)` / `[applovin] SKIPPED (MRAID)`; `CTA_URL`
+  TBD; no `CTA_URL` invented; MRAID requires real URL; `mraid.open(CTA_URL)`; no shipped `mraid.js`); stale
+  `dist/ad/unity` removed; **no Unity/AppLovin artifact**. `docs/stage-7-final-qa.md` (T7.1 evidence:
+  commands/results/sizes/audit/E2E + known manual items); **`docs/qa-checklist.md`** (T7.2 manual QA: devices iPhone
+  SE/11/14, Pixel 4a/6a, Samsung mid, low-end Android; WebViews Facebook/Instagram/TikTok/Google; network previews
+  Google Ad Preview, Meta Playable Preview, TikTok Ads Manager, Unity Ad Testing, AppLovin Playable Preview; scenarios
+  cold load, first tap, wash front/back, turn, each tuning choice kit/wheels/wing k1-k3/w1-w3/s1-s3, launch, CTA,
+  mute, background/foreground, rotate, rapid strokes, WebGL context loss, blocked SDK; PASS/FAIL/EVIDENCE; not
+  executed in this record); `task.md` archived to `tasks/phase-7.md`. **No source/asset/package changes; not pushed;
+  no worktrees.** Carried known gaps unchanged: `CTA_URL` TBD; **MRAID not built**; no real network previews; no
+  physical-device QA; E2E SwiftShader; no device FPS/first-frame-ms; **JS-minified ≤600 KB not met (~775 KB) but
+  binding Meta ≤1.8 MB met**; triangle idle/front ~67k exception; T4.4 async readback deferred; no replay; RU only;
+  no real `CTA_URL`. **T7.4 manual sign-off left `[ ]`, NOT marked complete.**

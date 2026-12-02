@@ -34,7 +34,7 @@ and skips MRAID because `CTA_URL` is TBD. Audit is 4/4.
   - Acceptance: checklist is actionable without reading chat history.
   - Commit: `docs: add manual playable qa checklist`
 
-- [ ] **T7.3 — Final report + archive**
+- [x] **T7.3 — Final report + archive**
   - `docs/stage-7-final-qa.md`: automated results, artifact sizes, audit, E2E, known manual items
     blocked on `CTA_URL`/network accounts/devices.
   - Update `plan.md` change log: Stage 7 automated complete; manual sign-off pending.
