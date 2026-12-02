@@ -1,56 +1,45 @@
-# Stage 8 / T8.12 — Inject the event bus into stages/input
+# Stage 8 / T8.13 — Relative index entry path
 
-Active stage: **8 of 8 (complete)**  
-Plan: `plan.md` §3.7 Definition of Done  
-Previous: T8.11 (`eb83518`)  
-Subagent model: **`opencode/seaglass-alpha-free`** (free-limit unavailable; user approved controller execution)  
-Rule: **one task item = one commit**.  
-Status: **Stage 8 complete** — T8.12 is the final item; process exemption recorded in plan §3.7.
+Active stage: **8 of 8 (packaging follow-up)**  
+Plan: `plan.md` §3.7  
+Previous: T8.12 (`6d1b042`)  
+Subagent model: **`opencode/seaglass-alpha-free`** (free-limit unavailable; user requested the fix directly)  
+Rule: **one task item = one commit**.
 
-## Context
+## Problem
 
-T8.11 found one should-fix: `TuneStage` accepts an injected `EventBus`, but `WashStage`,
-`FinaleStage`, `end-card-view` and `StrokeInput` import the singleton `gameBus` directly. The plan DoD
-requires stages to be “testable with fake bus/ports”. This item injects the bus with the singleton as
-the default, preserving all behavior.
+`index.html` referenced the entry module with an absolute path:
+
+```html
+<script type="module" src="/src/main.ts"></script>
+```
+
+When the page is served from a subdirectory (or inspected as a static file), the browser resolves
+`/src/main.ts` against the origin root instead of relative to `index.html`.
 
 ## Checklist
 
-- [x] **T8.12 — Inject event bus**
-  - `src/stages/wash/wash-stage.ts`:
-    - add `bus?: EventBus` to `WashStageOptions`;
-    - `const bus = options.bus ?? gameBus`;
-    - replace the three `gameBus.emit` calls (`wash:progress`, `wash:half`, `wash:done`).
-  - `src/stages/finale/finale-stage.ts`:
-    - add `bus?: EventBus` to `FinaleStageOptions`;
-    - use it for `audio:cue` (screech/jingle);
-    - pass it to `createEndCardView(host, bus)`.
-  - `src/stages/finale/end-card-view.ts`:
-    - `createEndCardView(host, bus = gameBus)`; emit `finale:cta` on the injected bus.
-  - `src/input/stroke-input.ts`:
-    - add `bus?: EventBus` to `StrokeInputOptions`;
-    - use it for `input:stroke` / `input:tap`, default `gameBus`.
-  - `src/app/game-app.ts`:
-    - pass the app `bus` to `createWashStage`, `createFinaleStage`, `createTuneStage` and
-      `createInputRouter`.
-  - Do not change event names, payloads, ordering, timings, gameplay, visuals, CSS, shaders,
-    audio module, ad networks or package deps.
-  - Acceptance: typecheck/test/lint/build/E2E green; no behavior change; size delta reported;
-    `rg "gameBus" src/stages src/input` shows only the default fallback/import, not direct emits.
-  - Commit: `refactor(stages): inject event bus`
+- [x] **T8.13 — Use relative entry path**
+  - Change the entry script to `./src/main.ts`.
+  - Verify Vite dev serves it (`./src/main.ts` resolves to the module).
+  - Verify `npm run build` still emits relative `./assets/...` references.
+  - Verify `npm run build:all` + `audit:ad` still pass (single-file ad packages unaffected).
+  - Run `npm run check` and `npm run test:e2e`.
+  - No gameplay, asset, shader or package changes.
+  - Commit: `fix(html): use relative entry script path`
 
-## Verification commands
+## Verification
 
-```bash
-npm run typecheck
-npm run test
-npm run lint
-npm run build
-npm run test:e2e
+```text
+dev server:  GET / returns <script type="module" src="./src/main.ts">
+             GET /src/main.ts returns the transformed module
+build:       dist/index.html -> ./assets/index-*.js + ./assets/index-*.css
+check:all:   typecheck/test/lint/build:all/audit 4/4
+test:e2e:    full flow + CTA once
 ```
 
-## Notes / risks
+## Notes
 
-- `bus` stays optional with `gameBus` default, so existing callers and tests keep working.
-- No per-frame events; only discrete events move to the injected bus.
-- The T8.11 review report should be updated after this item to mark finding 1 resolved.
+- Vite `base` stays `./` for production; dev keeps `/` internally but the HTML path is relative.
+- The only absolute path in source HTML was the entry module; SVG fragments (`url(#water)`) are
+  local fragment references, not file paths.

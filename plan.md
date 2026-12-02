@@ -682,3 +682,6 @@ npm run check               # lint + typecheck + unit + build + audit
   retroactively exempted from the Seaglass-per-item rule. T8.10 was already approved. Recorded in
   plan §3.7, `docs/stage-8-independent-review.md` and `tasks/phase-8.md`; process-only, no change to
   behavior, checks or size evidence. Stage 8 declared **complete**.
+- 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
+  `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
+  relative `./assets/...`. Dev + build + audit + E2E verified.
