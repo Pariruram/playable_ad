@@ -17,7 +17,7 @@ MRAID builds stay skipped.
 
 ## Checklist
 
-- [ ] **T6.1 — Unit coverage for FSM, progress and content**
+- [x] **T6.1 — Unit coverage for FSM, progress and content**
   - Add Vitest tests for `src/core/fsm.ts` (guards/transitions, no illegal moves),
     `src/ad/cta.ts` already covered; progress mapping (`ENOUGH`, 50/100, baseline) as a pure helper
     if practical; `src/content.ts` keys and RU strings.

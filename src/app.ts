@@ -18,6 +18,7 @@ import { createAudio } from "./audio/audio";
 import { createCameraRig } from "./core/camera-rig";
 import { createFlow } from "./core/fsm";
 import { createLoop } from "./core/loop";
+import { ENOUGH, mapWashProgress } from "./core/progress";
 import { createQualityController } from "./core/quality";
 import { createRenderer } from "./core/renderer";
 import { createHero } from "./entities/car";
@@ -37,7 +38,6 @@ export interface App {
   dispose(): void;
 }
 
-const ENOUGH = 0.9;
 const RADIUS = 0.57;
 const HARDNESS = 0.69;
 const smooth = (value: number) => {
@@ -245,26 +245,26 @@ export async function createApp(): Promise<App> {
       return lastScore;
     }
     lastScore = wash.measure(camera);
-    if (lastScore >= ENOUGH) {
+    const mapped = mapWashProgress(lastScore, baseline, display, side);
+    if (mapped.complete) {
       finishStroke();
       queue = [];
       wash.sweep(camera);
       if (side === 0) {
         flow.dispatch("half");
-        setProgress(50);
+        setProgress(mapped.progress);
         hud.setTurnVisible(true);
         audio.snd("ui_confirm", 0.48);
       } else {
         flow.dispatch("washDone");
         cleanAt = performance.now();
         dirt.finish();
-        setProgress(100);
+        setProgress(mapped.progress);
         fx.celebration();
         audio.snd("sparkle", 0.66);
       }
     } else {
-      const relative = Math.max(0, lastScore - baseline) / Math.max(0.001, ENOUGH - baseline);
-      setProgress(Math.max(display, 50 * side + Math.min(49, Math.floor(relative * 50))));
+      setProgress(mapped.progress);
     }
     return lastScore;
   }
