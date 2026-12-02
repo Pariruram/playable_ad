@@ -1,85 +1,63 @@
-# Stage 6 — Tests + docs
+# Stage 7 — Final QA
 
-Active stage: **6 of 7**  
+Active stage: **7 of 7**  
 Plan: `plan.md`  
-Previous: Stage 5 complete (`c7ec700`)  
+Previous: Stage 6 complete (`9e61e05`)  
 Subagent model: **`opencode/seaglass-alpha-free`**  
 Rule: **one checklist item = one commit**.
 
 ## Context
 
-Stage 5 artifacts: Meta 1,772,385 B; Google ZIP 935,734 B; TikTok ZIP 935,854 B;
-audit 5/5; 9 unit files / 37 tests. Playwright browsers are installed locally
-(`chromium-1248`, `chromium_headless_shell-1248`) but `@playwright/test` is not a dependency.
+Automated gates are green. Final QA splits into:
 
-Stage 6 adds E2E coverage, fills unit gaps, adds CI and a real README. `CTA_URL` remains TBD;
-MRAID builds stay skipped.
+- **automated** evidence we can produce here;
+- **manual** evidence that requires real ad-network accounts, devices and a real `CTA_URL`.
+
+The stale `dist/ad/unity` artifact was removed; `build:all` now produces Meta/Google/TikTok/preview
+and skips MRAID because `CTA_URL` is TBD. Audit is 4/4.
 
 ## Checklist
 
-- [x] **T6.1 — Unit coverage for FSM, progress and content**
-  - Add Vitest tests for `src/core/fsm.ts` (guards/transitions, no illegal moves),
-    `src/ad/cta.ts` already covered; progress mapping (`ENOUGH`, 50/100, baseline) as a pure helper
-    if practical; `src/content.ts` keys and RU strings.
-  - Keep tests deterministic and fast; no browser/WebGL.
-  - Acceptance: `npm run test` green; new tests fail if a transition/guard is removed.
-  - Commit: `test(core): cover fsm progress and content`
+- [ ] **T7.1 — Automated final gate**
+  - Clean `dist/ad`; run `build:all`, `audit:ad`, `format:check`, `check:all`, `test:e2e`.
+  - Record final artifact sizes, audit summary, test counts and E2E result.
+  - Acceptance: all commands exit 0; no stale network artifacts.
+  - Commit: `docs: record final automated qa`
 
-- [x] **T6.2 — Playwright E2E for the production Meta HTML**
-  - Add `@playwright/test` as a devDependency (use the installed `chromium-1248` browser; no extra
-    browser download if possible).
-  - Add `playwright.config.ts` (headless, `--use-gl=swiftshader`, one worker, file:// or static server)
-    and `tests/e2e/playable.spec.ts`.
-  - Test `dist/ad/meta/index.html`:
-    - loader hidden, canvas present, no console errors;
-    - zero `http(s)` requests after load (data/blob/file only);
-    - no writes to localStorage (stub/setItem counter);
-    - full flow via real pointer input: idle → tap → wash → turn → tune ×3 → end card CTA;
-    - CTA stub `FbPlayableAd.onCTAClick` called exactly once.
-  - Add `test:e2e` script; document that `npm run build:all` must run first.
-  - Acceptance: test passes locally; no flake in two consecutive runs.
-  - Commit: `test(e2e): cover production playable flow`
+- [ ] **T7.2 — Manual QA checklist authored**
+  - `docs/qa-checklist.md`: devices (iPhone SE/11/14, Pixel 4a/6a, Samsung mid, low-end Android),
+    in-app WebViews (Facebook/Instagram/TikTok/Google), network preview tools (Google Ad Preview,
+    Meta Playable Preview, TikTok Ads Manager, Unity Ad Testing, AppLovin Playable Preview), and
+    scenarios: cold load, first tap, wash front/back, turn, each tuning choice, launch, CTA, mute,
+    background/foreground, rotate, rapid strokes, WebGL context loss, blocked SDK.
+  - Include expected result per check and a “pass/fail/evidence” column.
+  - Acceptance: checklist is actionable without reading chat history.
+  - Commit: `docs: add manual playable qa checklist`
 
-- [x] **T6.3 — CI + aggregate checks**
-  - Add `.github/workflows/ci.yml`:
-    - Node 22, `npm ci`, `build:all`, `audit:ad`, `typecheck`, `test`, `lint`,
-      `npx playwright install --with-deps chromium`, `test:e2e`.
-  - Add `check:all` script = typecheck + test + lint + build:all + audit.
-  - Add `format:check` (Prettier check) and include in CI.
-  - Acceptance: workflow file is valid YAML; local `npm run check:all` passes.
-  - Commit: `ci: add full playable check pipeline`
+- [ ] **T7.3 — Final report + archive**
+  - `docs/stage-7-final-qa.md`: automated results, artifact sizes, audit, E2E, known manual items
+    blocked on `CTA_URL`/network accounts/devices.
+  - Update `plan.md` change log: Stage 7 automated complete; manual sign-off pending.
+  - Archive `task.md` to `tasks/phase-7.md`, leaving the manual sign-off item unchecked.
+  - Commit: `docs: record stage 7 final qa`
 
-- [x] **T6.4 — README + architecture docs**
-  - Root `README.md`: what the ad is, stack (three.js WebGL), commands (`dev`, `build:ad`,
-    `build:all`, `audit:ad`, `assets:optimize`, `assets:atlas`, `test`, `test:e2e`), network matrix,
-    size budgets, CTA_URL policy, architecture tree, QA checklist.
-  - Update `design.md` only if it contradicts the final implementation; do not rewrite art direction.
-  - Add short `docs/network-matrix.md` if README gets too long.
-  - Acceptance: a new developer can build/audit/test without reading chat history.
-  - Commit: `docs: add production readme and network matrix`
-
-- [x] **T6.5 — Stage 6 verification**
-  - `docs/stage-6-verification.md`: test counts, E2E result, CI/check output, README links, known gaps.
-  - Archive `task.md` to `tasks/phase-6.md`; update `plan.md` change log.
-  - Commit: `docs: record stage 6 test and docs pass`
+- [ ] **T7.4 — Manual sign-off (blocked on user)**
+  - Provide a real `CTA_URL`, build Unity/AppLovin, run network preview tools and physical-device QA.
+  - Record evidence in `docs/qa-checklist.md`; then mark this item complete.
+  - **Cannot be done by the agent without network accounts/devices.**
 
 ## Verification commands
 
 ```bash
 npm run build:all
 npm run audit:ad
-npm run test
-npm run test:e2e
-npm run typecheck
-npm run lint
 npm run format:check
 npm run check:all
+npm run test:e2e
 ```
 
-## Notes / risks
+## Notes
 
-- Playwright must not add a second browser download if `chromium-1248` matches `@playwright/test`.
-- E2E on SwiftShader is slower; use generous timeouts and one worker.
-- Do not test MRAID CTA without a real `CTA_URL`; use Meta for CTA-once.
-- Keep `dist/` gitignored; E2E builds it in CI/local.
-- One writer per file; no two subagents editing `package.json` concurrently.
+- `CTA_URL` is intentionally TBD; MRAID builds fail/skip until it is provided.
+- Do not mark T7.4 complete without real evidence.
+- Build outputs are gitignored; only docs/task changes are committed.
