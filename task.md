@@ -21,7 +21,7 @@ Meta HTML: 1,772,764 B
 
 ## Checklist
 
-- [ ] **T8.0 — Typed event bus**
+- [x] **T8.0 — Typed event bus**
   - Create `src/app/events.ts`.
   - `GameEventMap` with the events from `plan.md` §3.7:
     `input:tap`, `input:stroke`, `wash:progress`, `wash:half`, `wash:done`,
