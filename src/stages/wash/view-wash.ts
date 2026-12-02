@@ -30,13 +30,14 @@ export function createViewWash(
   body: Mesh,
   car: Object3D,
   dirt: SurfaceDirt,
+  options: { size?: number } = {},
 ): {
   measure(camera: PerspectiveCamera): number;
   measureAsync(camera: PerspectiveCamera): Promise<number>;
   warmup(camera: PerspectiveCamera): Promise<void>;
   sweep(camera: PerspectiveCamera): void;
 } {
-  const n = 144;
+  const n = options.size ?? 144;
   const view = new WebGLRenderTarget(n, n, {
     minFilter: NearestFilter,
     magFilter: NearestFilter,
@@ -89,7 +90,7 @@ export function createViewWash(
       viewMask: { value: view.texture },
       viewDepth: { value: view.depthTexture },
     },
-    defines: { N: 144 },
+    defines: { N: n },
     vertexShader: autoVert,
     fragmentShader: autoFrag,
     side: DoubleSide,

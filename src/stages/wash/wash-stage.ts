@@ -112,7 +112,9 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
     allowSubtexel: true,
     ...dirtTextures,
   });
-  const view: ViewWash = createViewWash(renderer, body, car, dirt);
+  const view: ViewWash = createViewWash(renderer, body, car, dirt, {
+    size: isTouchDevice() ? 96 : 144,
+  });
   const fx: WashFx = createWashFx(scene, camera, hud, !isTouchDevice());
   const meter: WashMeter = createWashMeter(hud.tracker);
 

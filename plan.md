@@ -421,7 +421,8 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
   the only path that reaches 0.7), and the loop caps to 30 fps on the lowest tier with accumulated
   `dt` so animation speed stays correct.
 - **Async readback**: `readRenderTargetPixelsAsync` for the 330 ms wash measure with a sync fallback
-  for older WebGL2; no more synchronous `readPixels` in the frame.
+  for older WebGL2; touch uses a **96²** view target (desktop 144²) so the async
+  `getBufferSubData` stall is ~2.25× smaller.
 - **Batched input**: stroke points queue in screen space and at most 24 raycasts run per frame; the
   pending queue is capped at 96 with endpoint-preserving decimation.
 - **Allocation cuts**: `input:*` payloads are built only when a listener exists (`EventBus.has`),
@@ -777,6 +778,9 @@ npm run check               # lint + typecheck + unit + build + audit
 - 2026-12-02: T9.0 layout pass: `rayHit` no longer calls `getBoundingClientRect` per point (uses
   viewport size); removes the layout bars from the wash pointer profile. Final Meta 1,797,345 B;
   Google ZIP 944,850 B; TikTok ZIP 944,973 B.
+- 2026-12-02: T9.0 readback pass: touch view target `96²` (desktop `144²`), so the async readback
+  copy is 2.25× smaller; `getBoundingClientRect` already removed from picking. Final Meta
+  1,797,365 B; Google ZIP 944,868 B; TikTok ZIP 944,991 B.
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.
