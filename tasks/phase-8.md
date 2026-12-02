@@ -44,12 +44,18 @@ Verification: `docs/stage-8-verification.md`
 - [x] **T8.9 — Verification**
   - 14 test files / 86 tests; E2E full flow; audit 4/4; size report and known gaps documented.
 
+- [x] **T8.10 — Stage contract conformance + tests** (`b540d49`)
+  - `WashStage`/`FinaleStage` implement `Stage` (`enter`/`update(dt,now)`/`exit`).
+  - `CameraDirector` behavior tests + compile-time stage-contract tests.
+  - 16 test files / 95 tests.
+
 ## Final state
 
 - `src/app.ts`: 2 lines, no gameplay.
 - All shaders in `.glsl`; no shader strings in TS.
 - Stages/views separated; discrete events on the typed bus; per-frame updates direct.
+- `WashStage`, `TuneStage`, `FinaleStage` implement the `Stage` contract.
 - Audio module untouched (Foley deferred).
-- Size: JS 787.10 kB / gzip 211.47 kB; Meta 1,783,874 B (≤1.8 MiB target).
+- Size: JS 787.20 kB / gzip 211.52 kB; Meta 1,783,975 B (≤1.8 MiB target).
 - Over the internal +5 KB guard; nothing trimmed to compensate.
 - T7.4 manual QA still open; `CTA_URL`, MRAID builds and device runs remain external.

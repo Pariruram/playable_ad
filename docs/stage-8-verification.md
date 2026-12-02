@@ -19,7 +19,8 @@ composition root. Audio/Foley and Meta asset optimization stay deferred.
 | T8.6 | `5d89c05` | `build-washer-model` + `washer-view` |
 | T8.7 | `5a8024d` | `wash-overlay-view` + `wash-particles` |
 | T8.8 | `9e1fd58` | `create-app` / `game-app` / `flow` / `input` / `viewport` / `wiring` / `debug` |
-| T8.9 | this doc | Tests, size report, archive |
+| T8.9 | `377455e` | Tests, size report, archive |
+| T8.10 | `b540d49` | `WashStage`/`FinaleStage` conform to `Stage`; camera + stage-contract tests |
 
 Docs commits: `3e2bf52`, `f19dc7f`, `d42a2aa`, `cceecf7`, `6dc7e43`, `6abbd7f`, `fe8e20c`,
 `9d79578`, `f987f38`, `b0ac6ee`.
@@ -81,6 +82,15 @@ No shader strings remain in TypeScript. `Select-String` over `src/**/*.ts` for
 `gl_Position|gl_FragColor|sampler2D|varying |uniform |attribute ` returns only two pre-existing
 comments in `src/entities/car.ts` about the attribute API.
 
+## Stage contract
+
+`WashStage` and `FinaleStage` implement `src/types.ts` `Stage` (`enter`/`update(dt, now)`/`exit`/
+`reset`/`dispose`); `TuneStage` already did. `FinaleStage.update` now takes `(dt, now)` (dt unused)
+and keeps `start(time, look?)` because the app seeds `director.look`. `WashStage.update`'s third
+`isWashing` argument is optional and defaults to the injected port, so the app calls the two-argument
+`Stage` form. `tests/unit/camera-director.test.ts` covers pose/idle/stop/viewport behavior and
+`tests/unit/stage-contract.test.ts` proves compile-time assignability of both stages to `Stage`.
+
 ## Behavior preservation
 
 - Camera poses verified bit-identical during T8.2 (temporary harness, removed before commit).
@@ -102,9 +112,9 @@ comments in `src/entities/car.ts` about the attribute API.
 
 ```text
 npm run typecheck      PASS
-npm run test           PASS  14 files / 86 tests
+npm run test           PASS  16 files / 95 tests
 npm run lint           PASS
-npm run build          PASS  dist JS 787.10 kB (gzip 211.47 kB)
+npm run build          PASS  dist JS 787.20 kB (gzip 211.52 kB)
 npm run build:all      PASS  meta / google / tiktok / preview
 npm run audit:ad       PASS  4/4 networks
 npm run test:e2e       PASS  1 test / ~2.1 min
@@ -119,13 +129,13 @@ CTA exactly once, no console/page errors.
 
 | Artifact | Stage 7 baseline | Stage 8 | Delta |
 |---|---|---|---|
-| `dist` JS | 776.01 kB | 787.10 kB | **+11.09 kB** |
-| `dist` JS gzip | 207.28 kB | 211.47 kB | **+4.19 kB** |
-| Meta single HTML | 1,772,764 B | 1,783,874 B | **+11,110 B** |
-| Google HTML | 1,830,911 B | 1,842,021 B | +11,110 B |
-| TikTok HTML | 1,830,938 B | 1,842,048 B | +11,110 B |
-| Google ZIP | 935,846 B | 940,114 B | +4,268 B |
-| TikTok ZIP | 935,965 B | 940,233 B | +4,268 B |
+| `dist` JS | 776.01 kB | 787.20 kB | **+11.19 kB** |
+| `dist` JS gzip | 207.28 kB | 211.52 kB | **+4.24 kB** |
+| Meta single HTML | 1,772,764 B | 1,783,975 B | **+11,211 B** |
+| Google HTML | 1,830,911 B | 1,842,122 B | +11,211 B |
+| TikTok HTML | 1,830,938 B | 1,842,149 B | +11,211 B |
+| Google ZIP | 935,846 B | 940,149 B | +4,303 B |
+| TikTok ZIP | 935,965 B | 940,268 B | +4,303 B |
 
 The Stage 8 internal guard was `+5 KB`; the refactor is **~+11 kB** because extracting modules and
 adding disposal/hooks costs real bytes. Per explicit direction, **no working code, feature, effect,

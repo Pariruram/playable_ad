@@ -646,3 +646,8 @@ npm run check               # lint + typecheck + unit + build + audit
   Audio Foley and Meta asset optimization remain open/deferred.
 - 2026-12-02: T8.10 follow-up planned: make `WashStage`/`FinaleStage` implement `Stage` and add the
   missing `CameraDirector` + stage-contract unit tests. No gameplay/visual changes.
+- 2026-12-02: T8.10 complete (`b540d49`): `WashStage`/`FinaleStage` implement `Stage`
+  (`enter`/`update(dt,now)`/`exit`; wash `isWashing` arg optional); app uses the two-arg Stage calls.
+  Added `camera-director` behavior tests + compile-time stage-contract tests: **16 files / 95 tests**.
+  Checks + E2E green. Final JS 787.20 kB / gzip 211.52 kB; Meta 1,783,975 B; Google ZIP 940,149 B;
+  TikTok ZIP 940,268 B. No behavior/visual change; nothing trimmed.
