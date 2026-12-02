@@ -53,6 +53,19 @@ must fail the build until it is provided.
     Google/TikTok SDK allowlist.
   - Commit: `build(ad): add network single-file and zip pipeline`
 
+- [ ] **T5.2b — Tree-shake network adapters per build**
+  - T5.2 output still contains all adapter strings: Meta bundle has `ExitApi`, `FbPlayableAd`,
+    `openAppStore`; this risks Meta review (MRAID/other-network code) and bloats the single file.
+  - Add compile-time `__AD_NETWORK__` define (`vite.config.js` from `VITE_AD_NETWORK`, dev =
+    `preview`), switch `createAdBridge` on that literal, and update `app.ts`/tests.
+  - Verify per network:
+    - Meta: no `ExitApi`, no `mraid.open`, no `openAppStore`;
+    - Google: no `FbPlayableAd`, no `mraid.open`, no `openAppStore`;
+    - TikTok: no `ExitApi`, no `FbPlayableAd`, no `mraid.open`;
+    - Unity/AppLovin: only `mraid.open`.
+  - Acceptance: `npm run build:ad` per network; grep evidence; typecheck/test/lint/build.
+  - Commit: `build(ad): tree-shake network adapters per build`
+
 - [ ] **T5.3 — `scripts/audit-playable.mjs`**
   - Per network, check:
     - size cap: Meta ≤1.8 MB target (hard 2 MB), others ≤5 MB; ZIP ≤512 files;
