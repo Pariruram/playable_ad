@@ -36,7 +36,7 @@ must fail the build until it is provided.
     with zero network requests; typecheck/test/lint/build.
   - Commit: `feat(build): support embedded car and atlas assets`
 
-- [ ] **T5.2 — `scripts/build-ad.mjs` single/ZIP pipeline**
+- [x] **T5.2 — `scripts/build-ad.mjs` single/ZIP pipeline**
   - Build with Vite to a temp dir, then inline JS/CSS/GLB/atlas into one HTML.
   - Network variants:
     - `google`: exitapi script in head; ZIP with `index.html`;

@@ -1,4 +1,4 @@
-export type AdNetworkId = "google" | "meta" | "tiktok" | "mraid" | "preview";
+export type AdNetworkId = "google" | "meta" | "tiktok" | "mraid" | "unity" | "applovin" | "preview";
 
 export interface Stage {
   enter(): void | Promise<void>;

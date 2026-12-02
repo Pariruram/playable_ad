@@ -14,6 +14,9 @@ export function createAdBridge(network: AdNetworkId, ctaUrl: string): AdPort {
     case "tiktok":
       return createTikTokAdapter();
     case "mraid":
+    case "unity":
+    case "applovin":
+      // Unity Ads / AppLovin inject MRAID; CTA goes through `mraid.open(CTA_URL)`.
       return createMraidAdapter(ctaUrl);
     case "preview":
       return createPreviewAdapter(ctaUrl);

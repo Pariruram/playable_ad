@@ -13,7 +13,9 @@
     "lint": "eslint .",
     "check:single-no-fetch": "node scripts/check-single-no-fetch.mjs",
     "format": "prettier --write \"src/**/*.{ts,css}\" \"tests/**/*.ts\" \"scripts/**/*.mjs\"",
-    "check": "npm run typecheck && npm run test && npm run lint"
+    "check": "npm run typecheck && npm run test && npm run lint",
+    "build:ad": "node scripts/build-ad.mjs",
+    "build:all": "node scripts/build-ad.mjs --network=all"
   },
   "dependencies": {
     "three": "0.187.0"
@@ -26,6 +28,7 @@
     "@types/node": "^26.6.11",
     "@types/three": "^0.187.0",
     "eslint": "^10.16.0",
+    "fflate": "^0.8.3",
     "prettier": "^3.10.1",
     "sharp": "^0.35.6",
     "typescript": "^6.0.3",
