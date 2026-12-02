@@ -38,7 +38,7 @@ Rule: **one task item = one commit**.
 
 ```text
 check:all        PASS  16 files / 97 tests, lint, build:all, audit 4/4
-build            Meta 1,797,870 B; Google/TikTok ZIPs ~945,064/945,181 B
+build            Meta 1,801,885 B; Google/TikTok ZIPs ~946,531/946,646 B
 test:e2e         PASS  1 test, ~1.2 min (was ~2.1 min)
 perf probe       input dispatch 2.5–3.2 ms for 400 moves; no gameplay long tasks;
                  max boot long task 165 ms (was 507–883 ms)
@@ -58,9 +58,9 @@ portrait shot    car + garage visible; roof/lamps no longer cover the view
   (`envMap: [64,64]` at runtime), not PMREM output.
 - Window/quality resizes are applied before the draw; screencast probe found no dark frame.
 - `rayHit` uses viewport dimensions directly; no per-point `getBoundingClientRect` layout.
-- HUD root is a `<div>`; `<main>` exists only for the finale end-card/CTA. The SVG meter is restored
-  for visual fidelity; 4 dashes/text update only on `set` (330 ms) with CSS transitions, no per-frame
-  DOM writes. HUD panels use `contain: layout style`.
+- HUD root is a `<div>`; `<main>` exists only for the finale end-card/CTA. Meter artwork is a
+  one-time SVG snapshot background; only the progress arc is Canvas2D, `%` updates ≤10 Hz, no
+  per-frame DOM writes. HUD panels use `contain: layout style`.
 - Jet/spray/flow are WebGL ribbons; `CameraDirector.setViewport` is a no-op for unchanged aspect.
 - Lowest tier no longer caps FPS at 30; the resolution ladder is the only weak-tier knob.
 - Touch wash scoring uses a 96² view target (desktop 144²); async readback copy is 2.25× smaller.

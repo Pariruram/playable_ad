@@ -1,4 +1,5 @@
 import "./wash-meter.css";
+import meterCss from "./wash-meter.css?raw";
 
 const point = (radius: number, angle: number): [number, number] => [
   60 + radius * Math.sin(angle),
@@ -104,70 +105,118 @@ export function createWashMeter(root: HTMLElement): WashMeter {
   <output aria-hidden="true"><span id="percent">0</span><small>%</small></output></div>`;
 
   const scale = root.querySelector<HTMLElement>(".wm-scale");
-  const fill = root.querySelector<SVGGElement>("#wm-fill");
-  const splash = root.querySelector<SVGGElement>("#wm-splash");
   const text = root.querySelector<HTMLElement>("#percent");
-  if (!scale || !fill || !splash || !text) {
+  if (!scale || !text) {
     throw new Error("Wash meter markup is incomplete.");
   }
   const scaleElement = scale;
-  const fillElement = fill;
-  const splashElement = splash;
   const textElement = text;
-  const dashes = fillElement.querySelectorAll<SVGElement>(".wm-dash");
-  const dropPool = Array.from(root.querySelectorAll<SVGElement>(".wm-drop"));
+
+  // Keep the exact SVG artwork as a static image (no DOM style recalcs), and draw only the
+  // progress arc on a small canvas. The SVG itself is removed from the DOM after serialization.
+  const source = root.querySelector("svg");
+  if (!source) {
+    throw new Error("Wash meter SVG is missing.");
+  }
+  const snapshot = source.cloneNode(true) as SVGSVGElement;
+  snapshot.querySelector("#wm-fill")?.remove();
+  snapshot.querySelector("#wm-splash")?.remove();
+  const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+  style.textContent = `${meterCss}\n*{animation:none!important}`;
+  snapshot.prepend(style);
+  const sourceMarkup = new XMLSerializer().serializeToString(snapshot);
+  scaleElement.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(sourceMarkup)}")`;
+  scaleElement.style.backgroundSize = "100% 100%";
+  source.remove();
+
+  const arcCanvas = document.createElement("canvas");
+  arcCanvas.className = "wm-arc";
+  scaleElement.prepend(arcCanvas);
+  const arcContext = arcCanvas.getContext("2d");
+  if (!arcContext) {
+    throw new Error("Wash meter canvas is unavailable.");
+  }
+  let arcSize = 0;
+  let lastTextAt = 0;
   let shown = 0;
   let value = 0;
   let pop: Animation | undefined;
-  let dropSlot = 0;
+  let tween: { from: number; to: number; start: number; gain: number } | null = null;
+  let arcDirty = true;
 
-  function splashDrops(progress: number, gain: number): void {
-    const angle = (progress * Math.PI * 2) / 100;
-    const [x, y] = point(47.3, angle);
-    const count = gain > 12 ? 5 : 3;
-    for (let index = 0; index < count; index++) {
-      const element = dropPool[dropSlot++ % dropPool.length];
-      for (const animation of element.getAnimations()) {
-        animation.cancel();
-      }
-      const scatter = (index / (count - 1) - 0.43) * 1.46 + (Math.random() - 0.5) * 0.38;
-      const heading = angle + scatter;
-      const dx = Math.sin(heading) * (8 + Math.random() * 11);
-      const dy = -Math.cos(heading) * (8 + Math.random() * 11);
-      const scale = 0.48 + Math.random() * 0.49;
-      const pose = (k: number, fall: number, rotation: number, size: number): string =>
-        `translate(${x + dx * k}px,${y + dy * k + fall}px) rotate(${rotation}rad) scale(${size})`;
-      element.animate(
-        [
-          { transform: pose(0, 0, heading, 0.36 * scale), opacity: 0 },
-          { transform: pose(0.38, 0, heading, scale), opacity: 1, offset: 0.23 },
-          { transform: pose(0.77, 1, heading + 0.16, scale), opacity: 0.81, offset: 0.53 },
-          { transform: pose(1, 8, heading + 0.82, scale * 0.61), opacity: 0 },
-        ],
-        {
-          duration: 400 + Math.random() * 210,
-          delay: index * 19,
-          easing: "cubic-bezier(.16,.62,.38,1)",
-        },
-      );
+  const markDirty = () => {
+    arcDirty = true;
+  };
+  globalThis.addEventListener("resize", markDirty);
+
+  function ensureCanvas(): void {
+    if (!arcDirty && arcSize > 0) {
+      return;
     }
+    const rect = scaleElement.getBoundingClientRect();
+    if (!rect.width) {
+      return;
+    }
+    const dpr = Math.min(globalThis.devicePixelRatio || 1, 2);
+    arcSize = rect.width;
+    const size = Math.round(rect.width * dpr);
+    if (arcCanvas.width !== size) {
+      arcCanvas.width = size;
+      arcCanvas.height = size;
+    }
+    arcDirty = false;
+  }
+
+  function writeText(): void {
+    const text = String(Math.round(shown));
+    if (textElement.textContent !== text) {
+      textElement.textContent = text;
+    }
+  }
+
+  function drawArc(progress: number): void {
+    ensureCanvas();
+    if (!arcSize) {
+      return;
+    }
+    const dpr = arcCanvas.width / arcSize;
+    const context = arcContext!;
+    context.setTransform(dpr, 0, 0, dpr, 0, 0);
+    context.clearRect(0, 0, arcSize, arcSize);
+    const scale = arcSize / 120;
+    const start = -Math.PI / 2;
+    const end = start + (Math.min(progress, 100) / 100) * Math.PI * 2;
+    if (end <= start) {
+      return;
+    }
+    const stroke = (radius: number, width: number, color: string | CanvasGradient) => {
+      context.beginPath();
+      context.arc(60 * scale, 60 * scale, radius * scale, start, end);
+      context.lineWidth = width * scale;
+      context.strokeStyle = color;
+      context.stroke();
+    };
+    stroke(45.15, 8.7, "rgba(29,241,255,.78)");
+    const gradient = context.createLinearGradient(0, 0, arcSize, arcSize);
+    gradient.addColorStop(0, "#0079ac");
+    gradient.addColorStop(0.55, "#3eedff");
+    gradient.addColorStop(1, "#7df4ff");
+    stroke(45.15, 8.5, gradient);
+    stroke(47.9, 0.68, "rgba(210,255,255,.91)");
+    stroke(43, 0.63, "rgba(105,248,255,.78)");
   }
 
   function render(next: number): void {
     shown = next;
-    fillElement.style.visibility = next > 0 ? "visible" : "hidden";
-    for (const dash of dashes) {
-      dash.setAttribute("stroke-dasharray", `${Math.min(next, 100)} 100`);
+    drawArc(next);
+    const now = performance.now();
+    if (now - lastTextAt >= 100 || !tween) {
+      lastTextAt = now;
+      writeText();
     }
-    splashElement.setAttribute("visibility", next > 0.15 && next < 99.7 ? "visible" : "hidden");
-    splashElement.setAttribute("transform", `rotate(${next * 3.6} 60 60)`);
-    // Keep the number in sync with the ring: the target is updated by set(), but the visible
-    // value follows the tween. Updating text only here prevents a number jump ahead of the arc.
-    textElement.textContent = String(Math.round(next));
   }
 
   function set(next: number, motion = true): void {
-    void motion;
     if (next === value) {
       return;
     }
@@ -176,8 +225,12 @@ export function createWashMeter(root: HTMLElement): WashMeter {
     root.setAttribute("aria-valuenow", String(next));
     root.dataset.full = String(next === 100);
     root.dataset.three = String(next >= 100);
-    // CSS transitions animate the 4 dashes/splash; no per-frame DOM writes.
-    render(next);
+    tween = motion ? { from: shown, to: next, start: performance.now(), gain } : null;
+    if (!motion) {
+      shown = next;
+      drawArc(next);
+      writeText();
+    }
     if (gain > 0) {
       pop?.cancel();
       pop = scaleElement.animate(
@@ -189,15 +242,30 @@ export function createWashMeter(root: HTMLElement): WashMeter {
         ],
         { duration: 350, easing: "cubic-bezier(.22,.72,.4,1)" },
       );
-      splashDrops(shown, gain);
     }
   }
 
   function update(now: number): void {
     void now;
+    if (!tween) {
+      return;
+    }
+    const current = performance.now();
+    const t = Math.min(1, Math.max(0, (current - tween.start) / 420));
+    shown = tween.from + (tween.to - tween.from) * (1 - (1 - t) ** 3);
+    drawArc(shown);
+    if (t >= 1) {
+      shown = tween.to;
+      tween = null;
+      writeText();
+    } else if (current - lastTextAt >= 100) {
+      lastTextAt = current;
+      writeText();
+    }
   }
 
   function dispose(): void {
+    globalThis.removeEventListener("resize", markDirty);
     pop?.cancel();
     pop = undefined;
   }

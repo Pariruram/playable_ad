@@ -69,12 +69,12 @@ test("production Meta playable: no network, full flow, CTA once", async ({ page 
     },
   );
 
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("canvas[data-engine]")).toBeVisible();
   await expect(page.locator("#error")).toBeHidden();
   await page.waitForTimeout(1000);
   expect(requests, "network requests after load").toEqual([]);
 
-  const box = await page.locator("canvas").boundingBox();
+  const box = await page.locator("canvas[data-engine]").boundingBox();
   expect(box).not.toBeNull();
   if (!box) {
     return;

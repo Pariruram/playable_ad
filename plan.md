@@ -449,9 +449,10 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
   quality resizes only when the effective pixel ratio changes. A screencast probe (197 frames during
   wash + a manual viewport resize) found no dark frame (min average luminance 98/255).
 - **HUD reflow pass**: HUD root is a `<div id="ui">` (not `<main>`); the only `<main>` is the end-card,
-  created/appended when the finale ends. The original SVG meter is restored for visual fidelity; JS
-  writes the 4 dashes/text only on `set` (330 ms), and CSS transitions animate them — no per-frame
-  DOM writes. `.tracker`/`.ad-tune`/`.end-card` use `contain: layout style`. Picking no longer calls
+  created/appended when the finale ends. The meter artwork is serialized once into a static SVG
+  background, the SVG element is removed from the DOM, and only the progress arc is drawn in a small
+  Canvas2D layer (the `%` text updates at most 10 Hz). No per-frame DOM writes;
+  `.tracker`/`.ad-tune`/`.end-card` use `contain: layout style`. Picking no longer calls
   `getBoundingClientRect`.
 - **Touch lighting**: on touch the scene keeps one directional key + hemisphere + env map; the cyan
   rim and the four garage PointLights are skipped (emissive fixtures/glow pools remain). Desktop
@@ -802,6 +803,10 @@ npm run check               # lint + typecheck + unit + build + audit
 - 2026-12-02: meter visual correction: the simplified WebGL ring did not match the original, so the
   SVG meter is restored. Per-frame JS writes are gone: 4 dashes/text update only on `set` (330 ms),
   CSS transitions animate them. Final Meta 1,797,870 B; Google ZIP 945,064 B; TikTok ZIP 945,181 B.
+- 2026-12-02: meter fidelity/performance correction: exact SVG artwork is serialized once to a
+  background image (SVG removed from DOM); only the progress arc is Canvas2D, `%` text updates
+  ≤10 Hz. No per-frame SVG/DOM writes. E2E targets `canvas[data-engine]` now that the meter has its
+  own canvas. Final Meta 1,801,885 B; Google ZIP 946,531 B; TikTok ZIP 946,646 B (audit 4/4).
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.
