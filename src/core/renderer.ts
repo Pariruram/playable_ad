@@ -1,10 +1,13 @@
 import { ACESFilmicToneMapping, SRGBColorSpace, WebGLRenderer } from "three";
 import { QUALITY } from "../config";
+import { isTouchDevice } from "./device";
+
+const profile = () => (isTouchDevice() ? QUALITY.touch : QUALITY.desktop);
 
 export interface RendererHandle {
   readonly renderer: WebGLRenderer;
   resize(): void;
-  /** Set renderer pixel ratio; clamped to `min(devicePixelRatio, QUALITY.maxDpr)`. Re-applies size. */
+  /** Set renderer pixel ratio; clamped to `min(devicePixelRatio, profile.maxDpr)`. Re-applies size. */
   setPixelRatio(ratio: number): void;
   /** Current effective renderer pixel ratio. */
   getPixelRatio(): number;
@@ -12,14 +15,16 @@ export interface RendererHandle {
   dispose(): void;
 }
 
-/** Hard cap: never render above the device ratio or `QUALITY.maxDpr`. */
+/** Hard cap: never render above the device ratio or the active profile cap. */
 function pixelRatioCap(): number {
-  return Math.min(globalThis.devicePixelRatio || 1, QUALITY.maxDpr);
+  return Math.min(globalThis.devicePixelRatio || 1, profile().maxDpr);
 }
 
 export function createRenderer(): RendererHandle {
   const renderer = new WebGLRenderer({
-    antialias: true,
+    // MSAA is fixed at context creation. Touch devices are the ones that can reach the 0.7
+    // quality tier, so the weak mobile path starts without antialiasing; desktop keeps it.
+    antialias: !isTouchDevice(),
     powerPreference: "high-performance",
     alpha: false,
     stencil: false,

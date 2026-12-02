@@ -166,6 +166,8 @@ export interface SurfaceDirt {
   readonly complete: boolean;
   dab(points: Vector3[], radius?: number, hardness?: number): void;
   measure(): number;
+  /** Compile brush/reduce/probe shaders before the first wash frame. */
+  warmup(renderer: WebGLRenderer): Promise<void>;
   sampleUV(uv: number[]): number;
   reset(): void;
   finish(): void;
@@ -395,6 +397,22 @@ export function createSurfaceDirt({
     changed = true;
   }
 
+  function warmup(renderer: WebGLRenderer): Promise<void> {
+    return (async () => {
+      await renderer.compileAsync(unwrapScene, camera);
+      sampleMesh.material = reduce;
+      await renderer.compileAsync(sampleScene, camera);
+      sampleMesh.material = probe;
+      await renderer.compileAsync(sampleScene, camera);
+      // Allocate the offscreen targets during loading, not on the first brush/readback.
+      pass(targetMask, () => renderer.render(unwrapScene, camera));
+      sampleMesh.material = reduce;
+      pass(small, () => renderer.render(sampleScene, camera));
+      sampleMesh.material = probe;
+      pass(pixel, () => renderer.render(sampleScene, camera));
+    })();
+  }
+
   function sampleUV(uv: number[]): number {
     sampleMesh.material = probe;
     probe.uniforms.point.value.fromArray(uv);
@@ -445,6 +463,7 @@ export function createSurfaceDirt({
     },
     dab,
     measure,
+    warmup,
     sampleUV,
     reset,
     finish,

@@ -1,45 +1,51 @@
-# Stage 8 / T8.13 — Relative index entry path
+# Stage 9 / T9.0 — Mobile performance and garage framing
 
-Active stage: **8 of 8 (packaging follow-up)**  
-Plan: `plan.md` §3.7  
-Previous: T8.12 (`6d1b042`)  
-Subagent model: **`opencode/seaglass-alpha-free`** (free-limit unavailable; user requested the fix directly)  
+Active stage: **9 of 9**  
+Plan: `plan.md` §3.8  
+Previous: Stage 8 (`c6658f0`, `6621958`)  
+Subagent model: **`opencode/seaglass-alpha-free`** (free-limit unavailable; direct user performance request)  
 Rule: **one task item = one commit**.
 
-## Problem
+## Reported problems
 
-`index.html` referenced the entry module with an absolute path:
-
-```html
-<script type="module" src="/src/main.ts"></script>
-```
-
-When the page is served from a subdirectory (or inspected as a static file), the browser resolves
-`/src/main.ts` against the origin root instead of relative to `index.html`.
+- Mobile frame profile showed an 883 ms frame, 347 ms scripting, repeated `raycast`/`readPixels`
+  work, and first-audio/first-effect hitches.
+- In portrait the camera rose above the garage roof/lamp height, so roof/lamps covered the car.
 
 ## Checklist
 
-- [x] **T8.13 — Use relative entry path**
-  - Change the entry script to `./src/main.ts`.
-  - Verify Vite dev serves it (`./src/main.ts` resolves to the module).
-  - Verify `npm run build` still emits relative `./assets/...` references.
-  - Verify `npm run build:all` + `audit:ad` still pass (single-file ad packages unaffected).
-  - Run `npm run check` and `npm run test:e2e`.
-  - No gameplay, asset, shader or package changes.
-  - Commit: `fix(html): use relative entry script path`
+- [x] **T9.0 — Mobile performance pass**
+  - Wash mask `512 -> 256`.
+  - Touch quality ladder `1.2/1/0.85/0.7`, max DPR `1.2`; desktop ladder unchanged.
+  - Quality timing `warmup 400 ms`, `window 700 ms`, `poor 20 ms`, `stepUp 8`.
+  - Disable antialias on touch contexts (weak path reaches 0.7); cap lowest tier to 30 fps with
+    accumulated `dt`.
+  - Async wash readback with sync fallback; 330 ms cadence unchanged.
+  - Batched stroke raycasts (24/frame, queue cap 96, endpoint preserved).
+  - Remove per-frame allocations: event payloads only when listened, reusable flow tick, reusable
+    spray direction.
+  - `matrixAutoUpdate=false` for merged garage/washer static meshes; glow pools static.
+  - Spray pool `84 -> 48`, density `7 -> 5`; smoke `92 -> 64`.
+  - Pre-render the 12 game presets at 48 kHz during loading; `AudioBuffer` creation reuses samples.
+  - Compile washer/dirt/view shaders and allocate offscreen targets during loading.
+  - Clamp portrait camera elevation below the garage roof (arm Y max 4.2).
+  - Tests: portrait camera stays below the roof; `EventBus.has`.
+  - Commit: `perf: reduce mobile stalls and fix portrait framing`
 
 ## Verification
 
 ```text
-dev server:  GET / returns <script type="module" src="./src/main.ts">
-             GET /src/main.ts returns the transformed module
-build:       dist/index.html -> ./assets/index-*.js + ./assets/index-*.css
-check:all:   typecheck/test/lint/build:all/audit 4/4
-test:e2e:    full flow + CTA once
+check:all        PASS  16 files / 97 tests, lint, build:all, audit 4/4
+build            Meta 1,786,499 B; Google/TikTok ZIPs ~941,177/941,297 B
+test:e2e         PASS  1 test, ~1.2 min (was ~2.1 min)
+perf probe       input dispatch 2.5–3.2 ms for 400 moves; no gameplay long tasks;
+                 max boot long task 165 ms (was 507–883 ms)
+portrait shot    car + garage visible; roof/lamps no longer cover the view
 ```
 
-## Notes
+## Notes / limits
 
-- Vite `base` stays `./` for production; dev keeps `/` internally but the HTML path is relative.
-- The only absolute path in source HTML was the entry module; SVG fragments (`url(#water)`) are
-  local fragment references, not file paths.
+- MSAA cannot be toggled per quality level in WebGL; touch contexts start without antialias, which
+  covers the weak 0.7 tier while desktop keeps MSAA.
+- Async readback falls back to sync if a WebView lacks `readRenderTargetPixelsAsync`.
+- Baked lighting/AO, tune-part prebuild and render-on-demand remain optional follow-ups.

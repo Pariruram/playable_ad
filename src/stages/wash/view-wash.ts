@@ -30,7 +30,12 @@ export function createViewWash(
   body: Mesh,
   car: Object3D,
   dirt: SurfaceDirt,
-): { measure(camera: PerspectiveCamera): number; sweep(camera: PerspectiveCamera): void } {
+): {
+  measure(camera: PerspectiveCamera): number;
+  measureAsync(camera: PerspectiveCamera): Promise<number>;
+  warmup(camera: PerspectiveCamera): Promise<void>;
+  sweep(camera: PerspectiveCamera): void;
+} {
   const n = 144;
   const view = new WebGLRenderTarget(n, n, {
     minFilter: NearestFilter,
@@ -135,15 +140,32 @@ export function createViewWash(
   function measure(camera: PerspectiveCamera): number {
     capture(camera);
     renderer.readRenderTargetPixels(view, 0, 0, n, n, rgba);
+    return score(rgba);
+  }
+
+  async function measureAsync(camera: PerspectiveCamera): Promise<number> {
+    capture(camera);
+    const data = await renderer.readRenderTargetPixelsAsync(view, 0, 0, n, n, rgba);
+    return score(data instanceof Uint8Array ? data : rgba);
+  }
+
+  function score(pixels: Uint8Array): number {
     let count = 0;
     let dirty = 0;
-    for (let index = 0; index < rgba.length; index += 4) {
-      if (rgba[index + 1] > 127) {
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (pixels[index + 1] > 127) {
         count++;
-        dirty += rgba[index];
+        dirty += pixels[index];
       }
     }
     return count ? 1 - dirty / (255 * count) : 0;
+  }
+
+  async function warmup(camera: PerspectiveCamera): Promise<void> {
+    await renderer.compileAsync(scene, camera);
+    await renderer.compileAsync(viewPass, uvCamera);
+    // Allocate targets and warm the async readback path during loading.
+    await measureAsync(camera);
   }
 
   function sweep(camera: PerspectiveCamera): void {
@@ -155,5 +177,5 @@ export function createViewWash(
     pass(dirt.target, () => renderer.render(viewPass, uvCamera));
   }
 
-  return { measure, sweep };
+  return { measure, measureAsync, warmup, sweep };
 }

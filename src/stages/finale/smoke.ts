@@ -22,7 +22,7 @@ const TEXTURE_SIZE = 128;
 /** Number of radial blobs composited into the sprite. */
 const BLOBS = 12;
 /** Pooled puff capacity. */
-const COUNT = 92;
+const COUNT = 64;
 /** Emission window: `time > 0.96 && time < 2.67`. */
 const EMIT_START = 0.96;
 const EMIT_END = 2.67;

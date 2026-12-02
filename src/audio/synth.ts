@@ -223,14 +223,32 @@ function level(input: Float32Array): Float32Array {
 }
 
 const cache = new WeakMap<Preset, { sampleRate: number; buffer: AudioBuffer }>();
+const precomputed = new WeakMap<Preset, Float32Array>();
+const PRECOMPUTE_RATE = 48000;
+
+/** Render a preset ahead of time (no AudioContext required); `buffer()` reuses the samples. */
+export function prerender(preset: Preset, rate = PRECOMPUTE_RATE): Float32Array {
+  const existing = precomputed.get(preset);
+  if (existing) {
+    return existing;
+  }
+  const data = render(preset, rate);
+  precomputed.set(preset, data);
+  return data;
+}
 
 export function buffer(context: AudioContext, preset: Preset): AudioBuffer {
   const existing = cache.get(preset);
   if (existing && existing.sampleRate === context.sampleRate) {
     return existing.buffer;
   }
-  const data = render(preset, context.sampleRate);
-  const created = context.createBuffer(1, data.length, context.sampleRate);
+  const ready = precomputed.get(preset);
+  const data = ready ?? render(preset, context.sampleRate);
+  const created = context.createBuffer(
+    1,
+    data.length,
+    ready ? PRECOMPUTE_RATE : context.sampleRate,
+  );
   created.copyToChannel(data as Float32Array<ArrayBuffer>, 0);
   cache.set(preset, { sampleRate: context.sampleRate, buffer: created });
   return created;

@@ -42,7 +42,7 @@ export interface WasherModel {
 // First-person prop. Unit length in this small scene is an authored screen unit;
 // the nozzle is a real anchor on the mesh, so the projected jet stays attached.
 // Pure THREE construction: no Scene, camera, renderer or environment.
-export function buildWasherModel(): WasherModel {
+export function buildWasherModel(clearcoat = true): WasherModel {
   const hemi = new HemisphereLight("#f5faff", "#4a546e", 1.7);
   const white = new DirectionalLight("#fff1d2", 3.15);
   const blue = new DirectionalLight("#78dcff", 2.15);
@@ -62,7 +62,7 @@ export function buildWasherModel(): WasherModel {
       color,
       roughness,
       metalness,
-      clearcoat: 0.23,
+      clearcoat: clearcoat ? 0.23 : 0,
       clearcoatRoughness: 0.35,
     });
   const plastic = mat("#142136", 0.45);
@@ -284,7 +284,7 @@ export function buildWasherModel(): WasherModel {
     color: "#81e0ff",
     roughness: 0.18,
     metalness: 0.2,
-    clearcoat: 1,
+    clearcoat: clearcoat ? 1 : 0,
     transparent: true,
     opacity: 0.88,
   });
@@ -375,6 +375,8 @@ export function buildWasherModel(): WasherModel {
       object.geometry.dispose(); // dispose original geometries after merge
     }
     for (const { mesh, sources } of merged) {
+      mesh.matrixAutoUpdate = false;
+      mesh.updateMatrix();
       gun.add(mesh);
       for (const source of sources) {
         source.dispose(); // dispose per-piece copies

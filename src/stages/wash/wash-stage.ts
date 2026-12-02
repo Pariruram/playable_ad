@@ -2,6 +2,7 @@ import { Raycaster, Vector2 } from "three";
 import type { Mesh, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 import { gameBus } from "../../app/events";
 import type { EventBus } from "../../app/events";
+import { isTouchDevice } from "../../core/device";
 import { ENOUGH, mapWashProgress } from "../../core/progress";
 import type { ScreenPoint } from "../../input/stroke-input";
 import type { Stage } from "../../types";
@@ -21,9 +22,15 @@ const RADIUS = 0.57;
 const HARDNESS = 0.69;
 /** Screen-readback cadence (ms) when edited. */
 const READBACK_MS = 330;
+/** Cap raycasts per frame so touch coalescing cannot block the main thread. */
+const MAX_POINTS_PER_FRAME = 24;
+/** Keep the pending screen queue bounded; decimate instead of growing without limit. */
+const MAX_PENDING = 96;
 
 type ViewWash = {
   measure(camera: PerspectiveCamera): number;
+  measureAsync(camera: PerspectiveCamera): Promise<number>;
+  warmup(camera: PerspectiveCamera): Promise<void>;
   sweep(camera: PerspectiveCamera): void;
 };
 
@@ -74,6 +81,8 @@ export interface WashStage extends Stage {
   paintView(stride?: number): number;
   update(dt: number, now: number, isWashing?: boolean): void;
   render(renderer: WebGLRenderer): void;
+  /** Compile wash shaders (washer scene) before the first frame. */
+  warmup(renderer: WebGLRenderer): Promise<void>;
   reset(): void;
   dispose(): void;
 }
@@ -99,12 +108,13 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
     mesh: body,
     uvChannel: "uv1",
     coverage: atlasCoverage,
+    size: 256,
     atlasPad: 1.4,
     allowSubtexel: true,
     ...dirtTextures,
   });
   const view: ViewWash = createViewWash(renderer, body, car, dirt);
-  const fx: WashFx = createWashFx(scene, camera, hud);
+  const fx: WashFx = createWashFx(scene, camera, hud, !isTouchDevice());
   const meter: WashMeter = createWashMeter(hud.tracker);
 
   const raycaster = new Raycaster();
@@ -121,6 +131,10 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
   let prevHit: Vector3 | null = null;
   let impact: Vector3 | null = null;
   let queue: Vector3[] = [];
+  let pending: ScreenPoint[] = [];
+  let measuring = false;
+  let readingToken = 0;
+  let disposed = false;
 
   function setProgress(value: number): void {
     display = value;
@@ -171,11 +185,17 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
     if (!isWashing()) {
       return lastScore;
     }
-    lastScore = view.measure(camera);
+    applyScore(view.measure(camera));
+    return lastScore;
+  }
+
+  function applyScore(score: number): void {
+    lastScore = score;
     const mapped = mapWashProgress(lastScore, baseline, display, side);
     if (mapped.complete) {
       finishStroke();
       queue = [];
+      pending = [];
       view.sweep(camera);
       if (side === 0) {
         setProgress(mapped.progress);
@@ -189,7 +209,30 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
     } else {
       setProgress(mapped.progress);
     }
-    return lastScore;
+  }
+
+  function startRead(): void {
+    if (measuring) {
+      needsRead = true;
+      return;
+    }
+    measuring = true;
+    const token = ++readingToken;
+    void view
+      .measureAsync(camera)
+      .then((score) => {
+        measuring = false;
+        if (!disposed && token === readingToken && isWashing()) {
+          applyScore(score);
+        }
+      })
+      .catch(() => {
+        measuring = false;
+        if (!disposed && token === readingToken && isWashing()) {
+          // Older WebGL2 implementations lack async readback; fall back once to the sync path.
+          applyScore(view.measure(camera));
+        }
+      });
   }
 
   const washStage: WashStage = {
@@ -216,8 +259,8 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
         if (!pointerHeld) {
           impact = null;
         }
+        needsRead = true;
       }
-      needsRead = true;
     },
 
     turnStarted() {
@@ -226,6 +269,7 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
 
     turnEnded(now) {
       side = 1;
+      pending = [];
       baseline = view.measure(camera);
       lastScore = baseline;
       lastRead = now;
@@ -238,6 +282,7 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
     strokeStart() {
       prevHit = null;
       impact = null;
+      pending = [];
     },
 
     strokeMove(points) {
@@ -245,7 +290,19 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
         return;
       }
       for (const point of points) {
-        stage(point[0], point[1]);
+        pending.push(point);
+      }
+      if (pending.length > MAX_PENDING) {
+        const stride = Math.ceil(pending.length / MAX_PENDING);
+        const kept: ScreenPoint[] = [];
+        for (let index = 0; index < pending.length; index += stride) {
+          kept.push(pending[index]);
+        }
+        const last = pending[pending.length - 1];
+        if (kept[kept.length - 1] !== last) {
+          kept.push(last);
+        }
+        pending = kept;
       }
     },
 
@@ -287,6 +344,14 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
     update(_dt, now, washingOverride) {
       const washing = washingOverride ?? isWashing();
       meter.update(now);
+      if (washing && pending.length) {
+        const batch = pending.splice(0, MAX_POINTS_PER_FRAME);
+        for (const point of batch) {
+          stage(point[0], point[1]);
+        }
+      } else if (!washing) {
+        pending = [];
+      }
       if (washing && queue.length) {
         dirt.dab(queue, RADIUS, HARDNESS);
         queue = [];
@@ -296,7 +361,7 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
         needsRead = false;
         edited = false;
         lastRead = now;
-        readScore();
+        startRead();
       }
       // `washerVisible` re-reads live `isWashing()` (readback can end a side mid-frame).
       const washNow = isWashing();
@@ -316,6 +381,12 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
       fx.render(renderer);
     },
 
+    warmup(renderer) {
+      return Promise.all([dirt.warmup(renderer), view.warmup(camera), fx.warmup(renderer)]).then(
+        () => undefined,
+      );
+    },
+
     reset() {
       side = 0;
       baseline = 0;
@@ -327,10 +398,15 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
       prevHit = null;
       impact = null;
       queue = [];
+      pending = [];
+      readingToken++;
+      measuring = false;
       dirt.reset();
     },
 
     dispose() {
+      disposed = true;
+      readingToken++;
       dirt.dispose();
       dirtTextures.dispose();
       fx.dispose();

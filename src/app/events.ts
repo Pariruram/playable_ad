@@ -32,6 +32,8 @@ export interface EventBus {
   on<K extends GameEventType>(type: K, listener: GameEventListener<K>): Unsubscribe;
   once<K extends GameEventType>(type: K, listener: GameEventListener<K>): Unsubscribe;
   emit<K extends GameEventType>(type: K, payload: GameEventMap[K]): void;
+  /** `true` when at least one listener is registered (used to skip payload allocation). */
+  has(type: GameEventType): boolean;
   clear(): void;
 }
 
@@ -113,7 +115,6 @@ export function createEventBus(): EventBus {
       if (set === undefined || set.size === 0) {
         return;
       }
-      // Iterate a snapshot: listeners can unsubscribe during dispatch.
       const snapshot = [...set];
       let firstError: unknown;
       let hasError = false;
@@ -135,6 +136,11 @@ export function createEventBus(): EventBus {
       if (hasError) {
         throw firstError;
       }
+    },
+
+    has(type) {
+      const set = registrations.get(type);
+      return set !== undefined && set.size > 0;
     },
 
     clear() {

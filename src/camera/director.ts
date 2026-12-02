@@ -38,6 +38,9 @@ interface ActivePose {
   start: ViewState;
 }
 
+/** Keep portrait/phone cameras below the garage roof (roof slab at y=7.55). */
+const ARM_HEIGHT_MAX = 4.2;
+
 function prefersReducedMotion(): boolean {
   return globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 }
@@ -211,7 +214,16 @@ export class CameraDirector {
     const distance =
       Math.max(CAMERA.minDistance, CAMERA.fitDistance / Math.min(this.camera.aspect, 1)) *
       view.zoom;
-    return START_ARM.clone().applyAxisAngle(UP, view.angle).multiplyScalar(distance).add(view.look);
+    // Portrait screens pull the camera far back; scaling Y with distance would put it above the
+    // garage roof. Keep the authored desktop elevation and extend only the horizontal arm.
+    const armY = Math.min(START_ARM.y * distance, ARM_HEIGHT_MAX);
+    const horizontal = Math.sqrt(Math.max(distance * distance - armY * armY, 0));
+    return new Vector3(START_ARM.x, 0, START_ARM.z)
+      .normalize()
+      .multiplyScalar(horizontal)
+      .setY(armY)
+      .applyAxisAngle(UP, view.angle)
+      .add(view.look);
   }
 
   private quaternionFor(position: Vector3, look: Vector3): Quaternion {

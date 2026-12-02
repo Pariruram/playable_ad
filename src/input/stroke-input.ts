@@ -59,7 +59,9 @@ export function createStrokeInput(options: StrokeInputOptions): StrokeInput {
   }
 
   function emitStroke(points: ScreenPoint[]): void {
-    bus.emit("input:stroke", { points: points.map(([x, y]) => new Vector3(x, y, 0)) });
+    if (bus.has("input:stroke")) {
+      bus.emit("input:stroke", { points: points.map(([x, y]) => new Vector3(x, y, 0)) });
+    }
     onMove?.(points);
   }
 
@@ -139,7 +141,9 @@ export function createStrokeInput(options: StrokeInputOptions): StrokeInput {
       if (lastScreen && (lastScreen[0] !== point[0] || lastScreen[1] !== point[1])) {
         push(point[0], point[1]);
       }
-      bus.emit("input:tap", { x: point[0], y: point[1] });
+      if (bus.has("input:tap")) {
+        bus.emit("input:tap", { x: point[0], y: point[1] });
+      }
       finish("up", point);
     } else {
       finish("cancel", null);

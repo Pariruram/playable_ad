@@ -161,6 +161,15 @@ describe("createEventBus", () => {
     expect(late).toHaveBeenCalledTimes(1);
   });
 
+  it("has: reports listener presence and clears after unsubscribe", () => {
+    const bus = createEventBus();
+    expect(bus.has("wash:half")).toBe(false);
+    const off = bus.on("wash:half", () => {});
+    expect(bus.has("wash:half")).toBe(true);
+    off();
+    expect(bus.has("wash:half")).toBe(false);
+  });
+
   it("clear: removes all listeners on all events; bus remains usable", () => {
     const bus = createEventBus();
     const a = vi.fn();

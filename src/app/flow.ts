@@ -43,6 +43,7 @@ export function createFlowController(flow = createFlow(), bus?: EventBus): FlowC
   let introAt: number | null = null;
   let turnAt = 0;
   let cleanAt = 0;
+  const tick: FlowTick = { ...IDLE_TICK };
 
   const offChange = bus
     ? flow.on("change", ({ from, to }) => bus.emit("flow:change", { from, to }))
@@ -73,7 +74,10 @@ export function createFlowController(flow = createFlow(), bus?: EventBus): FlowC
     },
 
     update(now, reducedMotion) {
-      const tick: FlowTick = { ...IDLE_TICK };
+      tick.introDone = false;
+      tick.turnDone = false;
+      tick.shineProgress = null;
+      tick.shineDone = false;
       if (flow.state === "intro" && introAt !== null) {
         const progress = Math.min(
           1,

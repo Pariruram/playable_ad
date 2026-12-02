@@ -178,9 +178,16 @@ export async function createGameApp(
     readyResolve = resolve;
   });
   let firstFrame = true;
+  let frameDebt = 0;
 
   function frame(dt: number, time: number): void {
-    director.update(dt, time);
+    frameDebt += dt;
+    if (viewport.lowest && frameDebt < 1 / 30) {
+      return;
+    }
+    const step = frameDebt;
+    frameDebt = 0;
+    director.update(step, time);
     const tick = flow.update(time, reduced.matches);
     if (tick.introDone) {
       const held = input.stroke.active != null;
@@ -200,16 +207,16 @@ export async function createGameApp(
       tune.enter();
     }
 
-    tune.update(dt, time);
-    wash.update(dt, time);
+    tune.update(step, time);
+    wash.update(step, time);
     // live `isWashing()` + active after readback (readback can end washing mid-frame)
     audio.hose(flow.isWashing() && input.stroke.active != null);
-    finale.update(dt, time);
+    finale.update(step, time);
 
     renderer.info.reset();
     renderer.render(scene, camera);
     wash.render(renderer); // wash-fx overlay after main render
-    viewport.sample(dt);
+    viewport.sample(step);
 
     if (firstFrame) {
       firstFrame = false;
@@ -232,7 +239,7 @@ export async function createGameApp(
   installDebug({ flow, wash, tune, finale, audio, hud, ad, renderer: rendererHandle });
 
   try {
-    await renderer.compileAsync(scene, camera);
+    await Promise.all([renderer.compileAsync(scene, camera), wash.warmup(renderer)]);
   } catch (error) {
     console.warn("renderer.compileAsync failed; continuing without shader precompile.", error);
   }

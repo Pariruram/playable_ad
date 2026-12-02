@@ -21,12 +21,14 @@ export interface Washer {
   render(renderer: WebGLRenderer): void;
   drip(now: number, on: boolean): void;
   state(): WasherState;
+  /** Compile the private washer scene before first use (loading screen). */
+  warmup(renderer: WebGLRenderer): Promise<void>;
   dispose(): void;
 }
 
 // First-person prop. Unit length in this small scene is an authored screen unit;
 // the nozzle is a real anchor on the mesh, so the projected jet stays attached.
-export function createWasher(environment: Texture | null): Washer {
+export function createWasher(environment: Texture | null, clearcoat = true): Washer {
   const scene = new Scene();
   const camera = new OrthographicCamera(0, 1, 1, 0, 1, 2200);
   camera.position.z = 900;
@@ -34,7 +36,7 @@ export function createWasher(environment: Texture | null): Washer {
   scene.environment = environment;
   scene.environmentIntensity = 0.66;
 
-  const model = buildWasherModel();
+  const model = buildWasherModel(clearcoat);
   const { root, tilt, nozzle, beads } = model;
   scene.add(...model.lights);
   scene.add(root);
@@ -147,6 +149,9 @@ export function createWasher(environment: Texture | null): Washer {
     render,
     drip,
     state: () => ({ drops, nozzleZ: point.z }),
+    warmup: async (renderer) => {
+      await renderer.compileAsync(scene, camera);
+    },
     dispose,
   };
 }

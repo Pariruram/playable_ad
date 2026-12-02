@@ -1,11 +1,29 @@
 import presetsJson from "./presets.json";
-import { play } from "./synth";
+import { play, prerender } from "./synth";
 import type { Preset } from "./synth";
 
 const presets = presetsJson as unknown as Record<string, Preset>;
 
+/** Presets the playable can play; first-wash sounds are warmed first. */
+const PRELOAD_IDS = [
+  "spray",
+  "rain_loop",
+  "ui_confirm",
+  "sparkle",
+  "whoosh",
+  "engine_small_loop",
+  "conveyor_loop",
+  "drop_place",
+  "ui_click",
+  "tire_screech",
+  "win_jingle",
+  "lose_jingle",
+] as const;
+
 export interface AudioPort {
   unlock(): void;
+  /** Pre-render the presets used by the game in idle slices (no AudioContext needed). */
+  preload(): void;
   hose(on: boolean): void;
   garage(on: boolean): void;
   rev(time: number, speed: number): void;
@@ -83,6 +101,21 @@ export function createAudio(): AudioPort {
     }
   }
 
+  let preloaded = false;
+  function preload(): void {
+    if (preloaded) {
+      return;
+    }
+    preloaded = true;
+    // Runs during the loading screen: synthesize every preset once, before any gesture/sound.
+    for (const id of PRELOAD_IDS) {
+      const preset = presets[id];
+      if (preset) {
+        prerender(preset);
+      }
+    }
+  }
+
   function hose(on: boolean): void {
     if (on) {
       if (!jet) {
@@ -141,8 +174,11 @@ export function createAudio(): AudioPort {
     garage(false);
   }
 
+  preload();
+
   return {
     unlock,
+    preload,
     hose,
     garage,
     rev,

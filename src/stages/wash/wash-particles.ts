@@ -17,7 +17,7 @@ interface Drop {
 }
 
 /** Pooled spray particles. `renderOrder = 4`, rendered in the main scene pass. */
-const COUNT = 84;
+const COUNT = 48;
 
 export interface WashParticles {
   /** Spawn `density` drops at `at`, pushed toward `toward` (exact RNG order). */

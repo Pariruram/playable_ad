@@ -404,6 +404,56 @@ For every subagent result:
 4. Reject and send back if SRP/DIP/DRY/KISS is violated, if app.ts still owns domain logic, or if shader/visual behavior changes.
 5. Record size delta; stop if >5 KB.
 
+## 3.8 Stage 9 — Mobile performance and garage framing
+
+Status: **completed** (2026-12-02)  
+Goal: remove the measured main-thread stalls on phones, keep the garage/car visible in portrait,
+and eliminate first-shader/first-sound hitches without trimming gameplay.
+
+### Implemented
+
+- **Wash mask** `512 -> 256` (`createSurfaceDirt({ size: 256 })`); readback target stays 144².
+- **Quality profiles**:
+  - touch: `1.2 -> 1 -> 0.85 -> 0.7` with `maxDpr 1.2`;
+  - desktop unchanged: `1.65 -> 1.35 -> 1.15 -> 1`;
+  - adaptation `warmup 400 ms`, `window 700 ms`, `poor 20 ms`, `stepUp 8 good windows`.
+- **Weak-tier extras**: antialias is off on touch contexts (MSAA is fixed at context creation; this is
+  the only path that reaches 0.7), and the loop caps to 30 fps on the lowest tier with accumulated
+  `dt` so animation speed stays correct.
+- **Async readback**: `readRenderTargetPixelsAsync` for the 330 ms wash measure with a sync fallback
+  for older WebGL2; no more synchronous `readPixels` in the frame.
+- **Batched input**: stroke points queue in screen space and at most 24 raycasts run per frame; the
+  pending queue is capped at 96 with endpoint-preserving decimation.
+- **Allocation cuts**: `input:*` payloads are built only when a listener exists (`EventBus.has`),
+  the flow tick object is reused, wash spray direction uses a scratch vector.
+- **Static geometry**: garage merged meshes/glow pools and merged washer meshes set
+  `matrixAutoUpdate = false`; garage materials still merged by material.
+- **Less overdraw**: spray particles `84 -> 48`, density `7 -> 5`; finale smoke `92 -> 64`.
+- **Audio warm-up**: the 12 used presets are synthesized once at 48 kHz during the loading screen;
+  `buffer()` reuses the samples so the first spray/loop does not run the synth on the main thread.
+- **Shader warm-up**: loading compiles the main scene, the washer private scene, the dirt
+  brush/reduce/probe materials and the view encode/auto materials; offscreen targets are allocated
+  and the async read path is warmed before `ready`.
+- **Portrait framing**: camera Y is clamped to a 4.2-unit arm (camera ≈ y 5.06) on tall screens, so
+  the camera no longer rises above the garage roof/lamps; horizontal distance still adapts to aspect.
+
+### Evidence
+
+- Perf probe (SwiftShader, 390×844, 400 synthetic pointer moves): input dispatch **~2.5–3.2 ms**,
+  **no gameplay long tasks**, max boot long task **165 ms** (was a 507–883 ms wash/readback task).
+- `npm run test:e2e`: full flow **~1.1–1.3 min** (previously ~2.1 min).
+- Portrait screenshot after the camera clamp shows the car and garage; the roof/lamps no longer cover
+  the view.
+- `npm run check:all`: 16 files / 97 tests, lint, build:all, audit 4/4.
+
+### Not done / next (optional, not blocking)
+
+- Baked lighting/AO and a smaller env map; measured GPU render was ~10 ms, so the JS stalls were
+  prioritized.
+- Prebuilding all tune parts hidden (tune was not the measured hitch).
+- Render-on-demand is not used while the idle camera/particles animate.
+- Wash atlas mipmaps/texture audit remains a later asset task.
+
 ## 4. Network matrix
 
 | Network | Package | Cap | CTA | MRAID | Orientation |
@@ -449,6 +499,7 @@ Universal rules: no external requests (except network SDKs), no localStorage/coo
 | 6. Tests + docs | Vitest, Playwright, ESLint, Prettier, README, CI script | `npm run check` green; README explains build/QA |
 | 7. Final QA | Device/network preview checklist; perf/size report; final commit | Checklist signed; all budgets met |
 | 8. Architecture refactor | Typed event bus; shader extraction; stage/controller/view split; thin `app.ts` | `app.ts` <150 lines; shaders in `.glsl`; full flow + E2E green; size delta reported (no feature trimming) |
+| 9. Mobile performance | 256 mask; touch quality ladder; async readback; batched input; audio/shader warm-up; portrait camera clamp | Input <10 ms/400 moves; no gameplay long tasks; E2E green; car visible in portrait |
 
 Detailed per-stage tasks live in `task.md` while the stage is active, and are archived under `tasks/phase-<n>.md` when complete.
 
@@ -682,6 +733,12 @@ npm run check               # lint + typecheck + unit + build + audit
   retroactively exempted from the Seaglass-per-item rule. T8.10 was already approved. Recorded in
   plan §3.7, `docs/stage-8-independent-review.md` and `tasks/phase-8.md`; process-only, no change to
   behavior, checks or size evidence. Stage 8 declared **complete**.
+- 2026-12-02: Stage 9/T9.0 mobile performance pass: mask 256; touch quality `1.2/1/0.85/0.7` with
+  400 ms warmup / 700 ms window / 20 ms poor / 8 good windows; 30 fps cap and no MSAA on touch;
+  async wash readback; 24-raycast/frame batching; allocation cuts; static matrices; spray 84→48
+  (density 5) and smoke 92→64; 48 kHz audio pre-render; shader/target warm-up; portrait camera Y
+  cap. Perf probe: input 2.5–3.2 ms, no gameplay long tasks, max boot long task 165 ms; E2E 1.1–1.3 min
+  (was 2.1). Details in §3.8.
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.

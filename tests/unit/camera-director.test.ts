@@ -88,6 +88,15 @@ describe("CameraDirector", () => {
     director.dispose();
   });
 
+  it("keeps the portrait camera below the garage roof", () => {
+    const director = new CameraDirector();
+    director.setViewport(390, 844);
+    director.play("turn", { reducedMotion: true });
+    expect(director.camera.position.y).toBeGreaterThan(1);
+    expect(director.camera.position.y).toBeLessThan(7.5);
+    director.dispose();
+  });
+
   it("dispose is safe to call twice", () => {
     const director = new CameraDirector();
     director.dispose();

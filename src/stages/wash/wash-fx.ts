@@ -23,6 +23,8 @@ export interface WashFx {
   ): void;
   celebration(): void;
   render(renderer: WebGLRenderer): void;
+  /** Compile the washer scene so the first spray does not compile shaders. */
+  warmup(renderer: WebGLRenderer): Promise<void>;
   state(): WashFxState;
   dispose(): void;
 }
@@ -43,13 +45,19 @@ const GLINT_PLACES: ReadonlyArray<readonly [number, number, number]> = [
  * Wash FX composition: washer orchestration + SVG overlay + 3D spray particles.
  * Public `WashFx` surface consumed by `WashStage` is unchanged.
  */
-export function createWashFx(scene: Scene, camera: Camera, elements: WashFxElements): WashFx {
-  const washer = createWasher(scene.environment);
+export function createWashFx(
+  scene: Scene,
+  camera: Camera,
+  elements: WashFxElements,
+  clearcoat = true,
+): WashFx {
+  const washer = createWasher(scene.environment, clearcoat);
   const overlay = createWashOverlayView(elements);
   const particles = createWashParticles(scene);
 
   const projection = new Vector3();
   const glintPoint = new Vector3();
+  const toward = new Vector3();
   const idleAim = new Vector3(0, 1.05, 0);
   let last = 0;
   let emit = 0;
@@ -126,8 +134,8 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
         emit += dt;
         if (emit > 0.022 || !shown) {
           emit = 0;
-          const toward = camera.position.clone().sub(impact).normalize();
-          particles.burst(impact, toward, 7);
+          const direction = toward.copy(camera.position).sub(impact).normalize();
+          particles.burst(impact, direction, 5);
         }
         shown = 1;
       } else {
@@ -159,6 +167,7 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
     frame,
     celebration,
     render: (renderer) => washer.render(renderer),
+    warmup: (renderer) => washer.warmup(renderer),
     state: () => ({ ...washer.state(), visible }),
     dispose() {
       if (disposed) {

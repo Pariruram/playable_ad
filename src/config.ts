@@ -29,8 +29,19 @@ export const TIMING = {
 } as const;
 
 export const QUALITY = {
-  pixelRatios: [1.65, 1.35, 1.15, 1] as const,
-  maxDpr: 1.65,
+  desktop: {
+    pixelRatios: [1.65, 1.35, 1.15, 1] as const,
+    maxDpr: 1.65,
+  },
+  touch: {
+    pixelRatios: [1.2, 1, 0.85, 0.7] as const,
+    maxDpr: 1.2,
+  },
+  // Faster mobile adaptation: settle within ~0.4 s warmup + 0.7 s windows.
+  warmupMs: 400,
+  windowMs: 700,
+  poorFrameMs: 20,
+  stepUpWindows: 8,
 } as const;
 
 export const BUDGETS = {

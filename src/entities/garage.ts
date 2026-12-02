@@ -259,6 +259,8 @@ export function makeGarage(scene: Scene): Garage {
     );
     object.rotation.x = -Math.PI / 2;
     object.scale.set(width, depth, 1);
+    object.matrixAutoUpdate = false;
+    object.updateMatrix();
   }
 
   pool(-3.1, 0.87, "#0e83b7", 4.3, 9, 0.7);
@@ -314,7 +316,9 @@ export function makeGarage(scene: Scene): Garage {
   for (const [mat, list] of bags) {
     const merged = mergeGeometries(list, false);
     if (merged) {
-      mesh(set, merged, mat);
+      const mergedMesh = mesh(set, merged, mat);
+      mergedMesh.matrixAutoUpdate = false;
+      mergedMesh.updateMatrix();
     }
     for (const geometry of list) {
       geometry.dispose();
