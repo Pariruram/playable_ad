@@ -201,6 +201,188 @@ efficient code just to say “three.js”.
 - After each item: `npm run typecheck`, `npm run test`, `npm run lint`, `npm run build` (unless the item
   is docs-only).
 
+## 3.7 Stage 8 — Architecture refactor (T8.0–T8.9)
+
+Status: **active**  
+Goal: turn `src/app.ts` from a 694-line god object into a thin composition root plus stage
+controllers; introduce a **global typed event bus**; extract shaders into `.glsl`; split
+`washer`, `finale`, `wash-fx` and `tune-panel` into view/controller/data modules.
+
+### Locked decisions
+
+- Full Stage 8, not a partial `app.ts` extraction.
+- **Global typed event bus** for discrete events (`wash:half`, `tune:pick`, `finale:cta`, …).
+  Per-frame updates stay direct (`stage.update(dt, now)`); never emit frame events on the bus.
+- `washer`, `finale`, `wash-fx` split immediately; `tune-panel` split into view + stage.
+- Shaders extracted to `src/stages/wash/shaders/*.glsl`, imported with Vite `?raw`.
+- Audio/Foley is **out of scope**; do not touch `src/audio/` or audio presets.
+- Meta budget is not optimized in this stage; keep the current package size within +5 KB.
+- No new runtime dependencies. TypeScript types erase; no DI container, ECS or state library.
+- One task.md per item; one subagent per item; model `opencode/seaglass-alpha-free`.
+
+### Current problems (evidence)
+
+`src/app.ts` currently mixes:
+
+- composition (renderer, scene, PMREM, lights, hero, atlas, dirt, wash, audio, ad, HUD, FX);
+- 20+ closure state variables (`side`, `baseline`, `display`, `lastScore`, `needsRead`, `active`, …);
+- pointer input, raycasting and stroke queue;
+- scoring/timers and FSM checks;
+- camera poses and transition calls;
+- tune panel and finale wiring;
+- resize, adaptive quality, lifecycle, dev `__ad`, disposal.
+
+`src/types.ts` has a `Stage` interface and `src/core/events.ts` has a debug-only event helper, but
+neither is used. `finale.ts`, `washer.ts`, `wash-fx.ts` and `tune-panel.ts` also mix construction,
+view, animation and orchestration.
+
+### Target tree
+
+```text
+src/
+  main.ts
+  app/
+    create-app.ts        // composition root only; no gameplay logic
+    game-app.ts          // lifecycle, flow, active Stage, render loop (<150 lines)
+    flow.ts              // FSM owns transitions and timing events
+    events.ts            // typed global event bus
+    debug.ts             // dev-only __ad
+  platform/
+    renderer.ts, loop.ts, quality.ts, resize.ts, ad.ts, lifecycle.ts
+  camera/
+    director.ts          // play('intro'|'turn'|'tune0'|'launch'), update
+    poses.ts             // authored pose data
+  input/
+    stroke-input.ts      // pointer/coalesced -> screen points
+  features/
+    wash/
+      wash-stage.ts      // side/baseline/progress/score/timers
+      dirt-mask.ts       // createSurfaceDirt adapter
+      coverage.ts        // view-wash adapter
+      wash-view.ts       // meter + HUD progress
+      washer-view.ts     // model view + place/drip/render
+      wash-fx.ts         // overlay + particles composition
+      shaders/*.glsl
+    tune/
+      tune-stage.ts
+      tune-panel-view.ts
+      parts.ts
+    finale/
+      finale-stage.ts
+      night-road.ts
+      smoke.ts
+      end-card-view.ts
+      lighting.ts
+  entities/
+    hero.ts, garage.ts, primitives.ts
+  ui/
+    hud.ts, icons.ts, styles.css
+  audio/                 // untouched in Stage 8
+```
+
+### Event bus contract
+
+```ts
+export type GameEventMap = {
+  "input:tap": { x: number; y: number };
+  "input:stroke": { points: Vector3[] };
+  "wash:progress": { value: number; side: 0 | 1 };
+  "wash:half": {};
+  "wash:done": {};
+  "tune:stage": { stage: number };
+  "tune:pick": { stage: number; variant: number };
+  "tune:mount": { stage: number };
+  "tune:done": {};
+  "finale:cta": {};
+  "audio:cue": { id: string; volume?: number; rate?: number; loop?: boolean };
+  "flow:change": { from: Phase; to: Phase };
+  "ad:pause": {};
+  "ad:resume": {};
+};
+
+interface EventBus {
+  on<K extends keyof GameEventMap>(type: K, listener: (payload: GameEventMap[K]) => void): () => void;
+  once<K extends keyof GameEventMap>(type: K, listener: (payload: GameEventMap[K]) => void): () => void;
+  emit<K extends keyof GameEventMap>(type: K, payload: GameEventMap[K]): void;
+  clear(): void;
+}
+```
+
+Rules:
+- `GameApp`/flow controller listens to domain events and calls `flow.dispatch`.
+- `AudioDirector` (later) listens to `audio:cue`; stages never call `audio.snd` directly.
+- `CameraDirector` is the only owner of angle/zoom/look/clips.
+- `WashStage` owns `side/baseline/display/lastScore/needsRead/edited` and emits `wash:*`.
+- `bus.clear()` in `dispose()`; tests use a local `createEventBus()`, not the singleton.
+- Dev-only event log behind `import.meta.env.DEV`; no bus logging in release.
+
+### Shader contract
+
+`src/stages/wash/shaders/`:
+
+```text
+pack.glsl
+brush.vert.glsl / brush.frag.glsl
+reduce.vert.glsl / reduce.frag.glsl
+probe.vert.glsl / probe.frag.glsl
+encode.vert.glsl / encode.frag.glsl
+auto.vert.glsl / auto.frag.glsl
+dirt/color_fragment.glsl
+dirt/roughness_fragment.glsl
+dirt/metalness_fragment.glsl
+dirt/clearcoat_fragment.glsl
+```
+
+- `BATCH`, `FACTOR`, `SIZE`, `N` become `ShaderMaterial.defines`, never `${}` in GLSL.
+- `pack16/unpack16` live only in `pack.glsl`.
+- `surface-dirt`/`view-wash` keep resource ownership and uniforms; GLSL leaves TS.
+- `#include` replacement order and newlines must be preserved exactly.
+
+### Tasks (one task.md + one subagent + one commit each)
+
+| Task | Scope | Commit |
+|---|---|---|
+| T8.0 | Typed event bus (`createEventBus`, singleton, tests) | `feat(app): add typed event bus` |
+| T8.1 | Extract all wash shaders to `.glsl?raw`, remove string interpolation | `refactor(wash): extract shader sources` |
+| T8.2 | `CameraDirector` + `poses.ts`; app no angle/zoom/look | `refactor(camera): extract camera director` |
+| T8.3 | `StrokeInput` + `WashStage`; move wash state/scoring/timers | `refactor(wash): extract wash stage and input` |
+| T8.4 | `TuneStage` + `tune-panel-view` + `parts.ts` | `refactor(tune): extract tune stage and view` |
+| T8.5 | `FinaleStage` + split `finale`/`night-road`/`smoke`/`end-card`/`lighting` | `refactor(finale): split finale stage and views` |
+| T8.6 | Split `washer` into `build-washer-model` + `washer-view` | `refactor(wash): split washer model and view` |
+| T8.7 | Split `wash-fx` into overlay view + particles | `refactor(wash): split wash overlay and particles` |
+| T8.8 | `GameApp` + `create-app`; `app.ts` <150 lines; FSM owns transitions | `refactor(app): add game app composition root` |
+| T8.9 | Tests, size report, screenshots, docs, archive | `docs: record stage 8 architecture` |
+
+### Dependencies
+
+- T8.0 before T8.3/T8.8 (bus consumers).
+- T8.1 can run after T8.0; independent of camera.
+- T8.2 before T8.3/T8.4.
+- T8.3 before T8.4/T8.5.
+- T8.5/T8.6/T8.7 can be parallel **only** if they do not edit the same files; commits are serialized by the controller.
+- T8.8 last; T8.9 after all.
+
+### Acceptance / Definition of Done
+
+- `src/app.ts` deleted or <150 lines; no gameplay logic.
+- `rg "dirt\\.dab|wash\\.measure|flow\\.state|audio\\.snd" src/app` → only routing if anything.
+- No multiline GLSL strings in TS (except no shader strings at all); all shaders in `.glsl`.
+- `washer`, `finale`, `wash-fx`, `tune-panel` have view/controller/data separation.
+- Stages implement `Stage` and are testable with fake bus/ports; no direct DOM IDs outside views.
+- `npm run check`, `npm run build`, `npm run test:e2e` green; full flow visually equivalent.
+- Size guard: JS/Meta growth ≤5 KB versus Stage 8 baseline; otherwise stop and review.
+- Unit tests: event bus (`on/once/off/clear`), FSM, stage contracts, camera director.
+- `docs/stage-8-verification.md`; `tasks/phase-8.md`; plan change log updated.
+
+### Review protocol (controller)
+
+For every subagent result:
+1. `git show --stat` + `git diff` review.
+2. Verify no unrelated files, no `src/audio` changes, no benchmark lies.
+3. Run `npm run typecheck`, `npm run test`, `npm run lint`, `npm run build`; E2E for stage/flow.
+4. Reject and send back if SRP/DIP/DRY/KISS is violated, if app.ts still owns domain logic, or if shader/visual behavior changes.
+5. Record size delta; stop if >5 KB.
+
 ## 4. Network matrix
 
 | Network | Package | Cap | CTA | MRAID | Orientation |
@@ -245,6 +427,7 @@ Universal rules: no external requests (except network SDKs), no localStorage/coo
 | 5. Build + audit | `build-ad.mjs`, `audit-playable.mjs`, single/zip variants, TikTok config, ZIP | One command per network; audit fails on regressions |
 | 6. Tests + docs | Vitest, Playwright, ESLint, Prettier, README, CI script | `npm run check` green; README explains build/QA |
 | 7. Final QA | Device/network preview checklist; perf/size report; final commit | Checklist signed; all budgets met |
+| 8. Architecture refactor | Typed event bus; shader extraction; stage/controller/view split; thin `app.ts` | `app.ts` <150 lines; shaders in `.glsl`; full flow + E2E green; size delta ≤5 KB |
 
 Detailed per-stage tasks live in `task.md` while the stage is active, and are archived under `tasks/phase-<n>.md` when complete.
 
@@ -304,6 +487,10 @@ npm run check               # lint + typecheck + unit + build + audit
   green. Google exitapi/TikTok SDK injection and `CTA_URL` remain for Stage 5.
 - 2026-12-02: Stage 3.5 planned: native `setAnimationLoop` + `Timer`, `AnimationMixer` camera, offline
   atlas bake. Implementation delegated to `opencode/hy4-flash-free` subagents, one task item per commit.
+- 2026-12-02: Stage 8 planned: typed global event bus, `.glsl` shader extraction, CameraDirector,
+  WashStage/TuneStage/FinaleStage, washer/wash-fx splits, thin GameApp. Audio/Foley and Meta asset
+  optimization are explicitly deferred. Subagents: `opencode/seaglass-alpha-free`, one task.md and one
+  commit per item; controller reviews every diff and runs checks.
 - 2026-12-02: Stage 3.5 complete (four commits, `b27231d`…`36b2acd`): native loop/Timer,
   `AnimationMixer` + curve camera, baked coverage atlas and runtime loader. JS 758.95 → 774.91 kB
   (net **+15.96 kB**; gzip 202.31 → 206.65 kB). Verified in `docs/stage-3.5-verification.md`;

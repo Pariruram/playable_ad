@@ -1,63 +1,56 @@
-# Stage 7 — Final QA
+# Stage 8 / T8.0 — Typed event bus
 
-Active stage: **7 of 7**  
-Plan: `plan.md`  
-Previous: Stage 6 complete (`9e61e05`)  
+Active stage: **8 of 8**  
+Plan: `plan.md` (section 3.7)  
+Previous: Stage 7 automated QA (`5e699d1`) and UI fixes (`32797b7`)  
 Subagent model: **`opencode/seaglass-alpha-free`**  
-Rule: **one checklist item = one commit**.
+Rule: **one task item = one commit**.
 
 ## Context
 
-Automated gates are green. Final QA splits into:
+Stage 8 starts with the event bus because `WashStage`, `TuneStage`, `FinaleStage` and `AudioDirector`
+will communicate through it. Existing `src/core/events.ts` is a debug-only helper and has no
+production consumers. The bus must be typed, testable, and free of per-frame events.
 
-- **automated** evidence we can produce here;
-- **manual** evidence that requires real ad-network accounts, devices and a real `CTA_URL`.
+Stage 8 baseline (measure before/after):
 
-The stale `dist/ad/unity` artifact was removed; `build:all` now produces Meta/Google/TikTok/preview
-and skips MRAID because `CTA_URL` is TBD. Audit is 4/4.
+```text
+dist JS:   776.01 kB / 207.28 kB gzip
+Meta HTML: 1,772,764 B
+```
 
 ## Checklist
 
-- [x] **T7.1 — Automated final gate**
-  - Clean `dist/ad`; run `build:all`, `audit:ad`, `format:check`, `check:all`, `test:e2e`.
-  - Record final artifact sizes, audit summary, test counts and E2E result.
-  - Acceptance: all commands exit 0; no stale network artifacts.
-  - Commit: `docs: record final automated qa`
-
-- [x] **T7.2 — Manual QA checklist authored**
-  - `docs/qa-checklist.md`: devices (iPhone SE/11/14, Pixel 4a/6a, Samsung mid, low-end Android),
-    in-app WebViews (Facebook/Instagram/TikTok/Google), network preview tools (Google Ad Preview,
-    Meta Playable Preview, TikTok Ads Manager, Unity Ad Testing, AppLovin Playable Preview), and
-    scenarios: cold load, first tap, wash front/back, turn, each tuning choice, launch, CTA, mute,
-    background/foreground, rotate, rapid strokes, WebGL context loss, blocked SDK.
-  - Include expected result per check and a “pass/fail/evidence” column.
-  - Acceptance: checklist is actionable without reading chat history.
-  - Commit: `docs: add manual playable qa checklist`
-
-- [x] **T7.3 — Final report + archive**
-  - `docs/stage-7-final-qa.md`: automated results, artifact sizes, audit, E2E, known manual items
-    blocked on `CTA_URL`/network accounts/devices.
-  - Update `plan.md` change log: Stage 7 automated complete; manual sign-off pending.
-  - Archive `task.md` to `tasks/phase-7.md`, leaving the manual sign-off item unchecked.
-  - Commit: `docs: record stage 7 final qa`
-
-- [ ] **T7.4 — Manual sign-off (blocked on user)**
-  - Provide a real `CTA_URL`, build Unity/AppLovin, run network preview tools and physical-device QA.
-  - Record evidence in `docs/qa-checklist.md`; then mark this item complete.
-  - **Cannot be done by the agent without network accounts/devices.**
+- [ ] **T8.0 — Typed event bus**
+  - Create `src/app/events.ts`.
+  - `GameEventMap` with the events from `plan.md` §3.7:
+    `input:tap`, `input:stroke`, `wash:progress`, `wash:half`, `wash:done`,
+    `tune:stage`, `tune:pick`, `tune:mount`, `tune:done`, `finale:cta`,
+    `audio:cue`, `flow:change`, `ad:pause`, `ad:resume`.
+  - `createEventBus()` with typed `on`, `once`, `emit`, `clear`; `on/once` return an unsubscribe.
+  - `emit` iterates a snapshot so listeners can unsubscribe during dispatch.
+  - `once` removes itself before the callback (no re-entry).
+  - Export a singleton `gameBus` for the app, but tests use `createEventBus()`.
+  - Remove/retire the unused `src/core/events.ts` if nothing imports it; do not leave two buses.
+  - Do **not** integrate the bus into `app.ts` yet (T8.8); no behavior change.
+  - Add `tests/unit/events.test.ts`: on/off, once, multiple listeners, clear, payload typing,
+    unsubscribe during emit, no duplicate listeners.
+  - Acceptance: typecheck/test/lint/build; size delta ≤2 KB; no audio changes.
+  - Commit: `feat(app): add typed event bus`
 
 ## Verification commands
 
 ```bash
-npm run build:all
-npm run audit:ad
-npm run format:check
-npm run check:all
-npm run test:e2e
+npm run typecheck
+npm run test
+npm run lint
+npm run build
 ```
 
-## Notes
+## Notes / risks
 
-- `CTA_URL` is intentionally TBD; MRAID builds fail/skip until it is provided.
-- Do not mark T7.4 complete without real evidence.
-- Build outputs are gitignored; only docs/task changes are committed.
+- No per-frame events; only discrete game/platform events.
+- Do not use `any` for payloads; `GameEventMap` is the source of truth.
+- Listeners that throw should not silently disappear; document the chosen behavior.
+- This task must not touch `src/audio/`, shader files, stages, or `app.ts`.
+- If removing `src/core/events.ts` breaks an import, stop and report instead of editing unrelated code.
