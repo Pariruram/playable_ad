@@ -3,6 +3,7 @@ import type { Mesh, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer }
 import { gameBus } from "../../app/events";
 import { ENOUGH, mapWashProgress } from "../../core/progress";
 import type { ScreenPoint } from "../../input/stroke-input";
+import type { Stage } from "../../types";
 import type { Hud } from "../../ui/hud";
 import { createWashMeter } from "../../ui/wash-meter";
 import type { WashMeter } from "../../ui/wash-meter";
@@ -49,10 +50,10 @@ export interface WashStageOptions {
   strokeScreen?: () => [number, number] | null;
 }
 
-export interface WashStage {
+export interface WashStage extends Stage {
   readonly display: number;
   readonly lastScore: number;
-  /** Pointer/keyboard-driven intro started. */
+  /** Pointer/keyboard-driven intro started (`Stage.enter` aliases this). */
   beginIntro(): void;
   /** Intro elapsed: apply first screen point; `pointerHeld` keeps impact. */
   introDone(firstScreen: ScreenPoint | null, pointerHeld: boolean): void;
@@ -68,7 +69,7 @@ export interface WashStage {
   readScore(): number;
   /** Dev/debug: paint a grid of local points and read back. */
   paintView(stride?: number): number;
-  update(dt: number, now: number, isWashing: boolean): void;
+  update(dt: number, now: number, isWashing?: boolean): void;
   render(renderer: WebGLRenderer): void;
   reset(): void;
   dispose(): void;
@@ -199,6 +200,10 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
       intro = true;
     },
 
+    enter() {
+      intro = true;
+    },
+
     introDone(firstScreen, pointerHeld) {
       intro = false;
       prevHit = null;
@@ -250,6 +255,15 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
       needsRead = true;
     },
 
+    exit() {
+      intro = false;
+      prevHit = null;
+      impact = null;
+      queue = [];
+      needsRead = false;
+      edited = false;
+    },
+
     readScore,
 
     paintView(stride = 34) {
@@ -266,7 +280,8 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
       return readScore();
     },
 
-    update(_dt, now, washing) {
+    update(_dt, now, washingOverride) {
+      const washing = washingOverride ?? isWashing();
       meter.update(now);
       if (washing && queue.length) {
         dirt.dab(queue, RADIUS, HARDNESS);

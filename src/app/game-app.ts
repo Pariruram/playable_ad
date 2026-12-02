@@ -197,10 +197,10 @@ export async function createGameApp(
     }
 
     tune.update(dt, time);
-    wash.update(dt, time, flow.isWashing());
+    wash.update(dt, time);
     // live `isWashing()` + active after readback (readback can end washing mid-frame)
     audio.hose(flow.isWashing() && input.stroke.active != null);
-    finale.update(time);
+    finale.update(dt, time);
 
     renderer.info.reset();
     renderer.render(scene, camera);

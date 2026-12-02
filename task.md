@@ -17,7 +17,7 @@ This item closes those two gaps without changing gameplay, visuals, timings or t
 
 ## Checklist
 
-- [ ] **T8.10 — Stage conformance + missing tests**
+- [x] **T8.10 — Stage conformance + missing tests**
   - `WashStage` (`src/stages/wash/wash-stage.ts`):
     - import `Stage`; `interface WashStage extends Stage`.
     - add `enter(): void` (same effect as `beginIntro`; keep `beginIntro` for the app).

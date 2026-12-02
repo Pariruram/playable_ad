@@ -4,6 +4,7 @@ import { gameBus } from "../../app/events";
 import type { AudioPort } from "../../audio/audio";
 import { TIMING } from "../../config";
 import type { Garage } from "../../entities/garage";
+import type { Stage } from "../../types";
 import { createEndCardView } from "./end-card-view";
 import { createFinaleLighting } from "./lighting";
 import { nightRoad } from "./night-road";
@@ -99,11 +100,13 @@ export interface FinaleState {
   ctaVisible: boolean;
 }
 
-export interface FinaleStage {
+export interface FinaleStage extends Stage {
   /** Begin finale at `time` (ms); optional `look` seeds `aimFrom`. Idempotent. */
   start(time: number, look?: Vector3): void;
-  /** Advance to `now` (ms). */
-  update(now: number): void;
+  /** Stage adapter: `start(performance.now())`. */
+  enter(): void;
+  /** Advance to `now` (ms); `dt` is unused but kept for the `Stage` contract. */
+  update(dt: number, now: number): void;
   /** Leave finale: hide road/end-card, reset smoke, restore lighting + `camera.far`. */
   exit(): void;
   /** Full reset to constructed state (also `exit()`). */
@@ -171,7 +174,11 @@ export function createFinaleStage({
     audio.garage(true);
   }
 
-  function update(now: number): void {
+  function enter(): void {
+    start(performance.now());
+  }
+
+  function update(_dt: number, now: number): void {
     if (!begin || disposed) {
       return;
     }
@@ -302,5 +309,5 @@ export function createFinaleStage({
     };
   }
 
-  return { start, update, exit, reset, dispose, state };
+  return { start, enter, update, exit, reset, dispose, state };
 }
