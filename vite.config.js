@@ -27,6 +27,6 @@ export default defineConfig(({ command }) => ({
     // Don't wipe `dist/ad` (network packages from `build-ad.mjs`); `npm run build`
     // only rewrites `dist/index.html` + `dist/assets`, leaving `dist/ad` for
     // `npm run audit:ad`.
-    emptyOutDir: false,
+    emptyOutDir: true,
   },
 }));
