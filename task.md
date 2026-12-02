@@ -36,7 +36,7 @@ Rule: **one task item = one commit**.
 
 ```text
 check:all        PASS  16 files / 97 tests, lint, build:all, audit 4/4
-build            Meta 1,786,499 B; Google/TikTok ZIPs ~941,177/941,297 B
+build            Meta 1,796,452 B; Google/TikTok ZIPs ~944,486/944,609 B
 test:e2e         PASS  1 test, ~1.2 min (was ~2.1 min)
 perf probe       input dispatch 2.5–3.2 ms for 400 moves; no gameplay long tasks;
                  max boot long task 165 ms (was 507–883 ms)
@@ -48,4 +48,7 @@ portrait shot    car + garage visible; roof/lamps no longer cover the view
 - MSAA cannot be toggled per quality level in WebGL; touch contexts start without antialias, which
   covers the weak 0.7 tier while desktop keeps MSAA.
 - Async readback falls back to sync if a WebView lacks `readRenderTargetPixelsAsync`.
+- Picking uses a coarse convex hull; exact triangle hits are unnecessary for dirt coverage.
+- CSS jet/shine use plain transparency and glints have no drop-shadow; less compositing.
+- Window/quality resizes are applied before the draw; screencast probe found no dark frame.
 - Baked lighting/AO, tune-part prebuild and render-on-demand remain optional follow-ups.

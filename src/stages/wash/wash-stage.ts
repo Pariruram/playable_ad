@@ -1,5 +1,6 @@
-import { Raycaster, Vector2 } from "three";
-import type { Mesh, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
+import { ConvexGeometry } from "three/addons/geometries/ConvexGeometry.js";
+import { Mesh, MeshBasicMaterial, Raycaster, Vector2, Vector3 } from "three";
+import type { Object3D, PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import { gameBus } from "../../app/events";
 import type { EventBus } from "../../app/events";
 import { isTouchDevice } from "../../core/device";
@@ -120,6 +121,35 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
   const raycaster = new Raycaster();
   const pointer = new Vector2();
 
+  /** Coarse convex proxy for stroke picking; exact body triangles are unnecessary for dirt. */
+  function createHitProxy(mesh: Mesh): Mesh | null {
+    const position = mesh.geometry.getAttribute("position");
+    if (!position || position.count < 4) {
+      return null;
+    }
+    const stride = Math.max(1, Math.ceil(position.count / 512));
+    const points: Vector3[] = [];
+    for (let index = 0; index < position.count; index += stride) {
+      points.push(new Vector3(position.getX(index), position.getY(index), position.getZ(index)));
+    }
+    if (points.length < 4) {
+      return null;
+    }
+    try {
+      const proxy = new Mesh(new ConvexGeometry(points), new MeshBasicMaterial());
+      proxy.visible = false;
+      proxy.frustumCulled = false;
+      mesh.add(proxy);
+      mesh.updateWorldMatrix(true, false);
+      return proxy;
+    } catch {
+      return null;
+    }
+  }
+
+  const hitProxy = createHitProxy(body);
+  const hitTarget: Mesh = hitProxy ?? body;
+
   let intro = false;
   let side: 0 | 1 = 0;
   let baseline = 0;
@@ -149,7 +179,7 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
       1 - ((y - bounds.top) / bounds.height) * 2,
     );
     raycaster.setFromCamera(pointer, camera);
-    return raycaster.intersectObject(body, false)[0]?.point ?? null;
+    return raycaster.intersectObject(hitTarget, false)[0]?.point ?? null;
   }
 
   /** Screen point -> mesh-local; interpolate `RADIUS*0.23`; push to queue; track impact. */
@@ -407,6 +437,11 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
     dispose() {
       disposed = true;
       readingToken++;
+      if (hitProxy) {
+        body.remove(hitProxy);
+        hitProxy.geometry.dispose();
+        (hitProxy.material as MeshBasicMaterial).dispose();
+      }
       dirt.dispose();
       dirtTextures.dispose();
       fx.dispose();

@@ -6,8 +6,10 @@ import { createQualityController } from "../core/quality";
 import type { RendererHandle } from "../core/renderer";
 
 export interface Viewport {
-  /** Re-apply pixel ratio, canvas size and camera aspect (also calls the wash invalidate hook). */
+  /** Request a resize; applied at the next frame boundary before drawing. */
   resize(): void;
+  /** Apply a pending resize before the frame draw (prevents a cleared black frame). */
+  applyPending(): void;
   /** Feed a frame duration; may step the adaptive level and resize. */
   sample(dt: number): void;
   readonly pixelRatio: number;
@@ -49,7 +51,7 @@ export function createViewport({
   const cap = () => Math.min(globalThis.devicePixelRatio || 1, profile.maxDpr);
   const currentPixelRatio = () => Math.min(profile.pixelRatios[pixelLevel], cap());
 
-  function resize(): void {
+  function applyResize(): void {
     renderer.setPixelRatio(currentPixelRatio());
     renderer.resize();
     const [width, height] = viewportSize();
@@ -59,17 +61,33 @@ export function createViewport({
     }
   }
 
-  const onResize = () => resize();
+  let pendingResize = false;
+  const onResize = () => {
+    pendingResize = true;
+  };
   globalThis.addEventListener("resize", onResize);
-  resize();
+  applyResize();
 
   return {
-    resize,
+    resize() {
+      pendingResize = true;
+    },
+    applyPending() {
+      if (!pendingResize) {
+        return;
+      }
+      pendingResize = false;
+      applyResize();
+    },
     sample(dt) {
       const nextLevel = quality.sample(dt * 1000);
       if (nextLevel !== pixelLevel) {
+        const before = currentPixelRatio();
         pixelLevel = nextLevel;
-        resize();
+        // Only resize when the effective ratio changes; otherwise keep the current canvas contents.
+        if (currentPixelRatio() !== before) {
+          applyResize();
+        }
       }
     },
     get pixelRatio() {

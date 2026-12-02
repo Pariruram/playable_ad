@@ -187,6 +187,7 @@ export async function createGameApp(
     }
     const step = frameDebt;
     frameDebt = 0;
+    viewport.applyPending();
     director.update(step, time);
     const tick = flow.update(time, reduced.matches);
     if (tick.introDone) {
@@ -213,10 +214,12 @@ export async function createGameApp(
     audio.hose(flow.isWashing() && input.stroke.active != null);
     finale.update(step, time);
 
+    // Sample before rendering: a quality resize clears the canvas, so it must be followed by a draw
+    // in the same frame (otherwise a black frame flashes).
+    viewport.sample(step);
     renderer.info.reset();
     renderer.render(scene, camera);
     wash.render(renderer); // wash-fx overlay after main render
-    viewport.sample(step);
 
     if (firstFrame) {
       firstFrame = false;

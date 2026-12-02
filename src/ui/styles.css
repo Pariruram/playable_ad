@@ -160,10 +160,6 @@ canvas {
   pointer-events: none;
 }
 
-.jet .stream {
-  mix-blend-mode: screen;
-}
-
 .jet .moving {
   stroke-dasharray: 10 18;
   animation: flow 0.16s linear infinite;
@@ -181,7 +177,6 @@ canvas {
   height: var(--s);
   transform: translate(-50%, -50%) scale(0.05) rotate(12deg);
   color: white;
-  filter: drop-shadow(0 0 8px #c0f8ff) drop-shadow(0 0 16px #d4caff);
   animation: spark 0.83s cubic-bezier(0.2, 0.74, 0.4, 1) var(--d) both;
 }
 
@@ -200,7 +195,6 @@ canvas {
   position: absolute;
   inset: 0;
   background: radial-gradient(ellipse at 51% 56%, #f8f8ff, transparent 54%);
-  mix-blend-mode: screen;
   animation: flash 1.1s ease-out both;
   pointer-events: none;
 }

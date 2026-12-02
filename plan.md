@@ -436,6 +436,13 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
   and the async read path is warmed before `ready`.
 - **Portrait framing**: camera Y is clamped to a 4.2-unit arm (camera ≈ y 5.06) on tall screens, so
   the camera no longer rises above the garage roof/lamps; horizontal distance still adapts to aspect.
+- **Cheap picking**: stroke raycasts hit a 512-point convex proxy of the body instead of all body
+  triangles; local coordinates stay in body space, so the dirt brush is unchanged in intent.
+- **Compositing**: removed `mix-blend-mode: screen` from the jet/shine and the double
+  `drop-shadow` from glints; backdrop compositing is now plain transparency.
+- **No black frames**: window/quality resizes are applied at the next frame boundary before drawing;
+  quality resizes only when the effective pixel ratio changes. A screencast probe (197 frames during
+  wash + a manual viewport resize) found no dark frame (min average luminance 98/255).
 
 ### Evidence
 
@@ -739,6 +746,10 @@ npm run check               # lint + typecheck + unit + build + audit
   (density 5) and smoke 92→64; 48 kHz audio pre-render; shader/target warm-up; portrait camera Y
   cap. Perf probe: input 2.5–3.2 ms, no gameplay long tasks, max boot long task 165 ms; E2E 1.1–1.3 min
   (was 2.1). Details in §3.8.
+- 2026-12-02: T9.0 follow-up: 512-point convex picking proxy (no full-body triangle raycasts);
+  no `mix-blend-mode`/glint drop-shadow compositing; window/quality resizes deferred to the frame
+  boundary. 197-frame screencast during wash + manual resize: no dark frame (min luminance 98).
+  Final Meta 1,796,452 B; Google ZIP 944,486 B; TikTok ZIP 944,609 B. Checks/E2E green.
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.
