@@ -630,3 +630,10 @@ npm run check               # lint + typecheck + unit + build + audit
   `wash-fx` now disposes the washer. E2E full flow green. JS +~2.75 kB this item; cumulative reported
   at T8.9; nothing trimmed. NOTE: `opencode/seaglass-alpha-free` hit its free limit mid-item; the
   controller finished and verified the split.
+- 2026-12-02: T8.7 `5a8024d`: `wash-fx.ts` split into `wash-overlay-view` (SVG jet/water/spray/core/
+  flow + glints/shine) and `wash-particles` (84-drop pool, `renderOrder=4`, physics, `projectToCss`),
+  with a slim composition preserving the public `WashFx`. E2E full flow green. JS +~0.68 kB this item.
+- 2026-12-02: T8.8 controller: `app.ts` reduced to a 2-line barrel; platform in `app/create-app.ts`,
+  runtime in `app/game-app.ts`, plus `flow.ts` (FSM timers + `flow:change`), `input.ts`, `viewport.ts`,
+  `wiring.ts`, `debug.ts`. Full flow/CTA unchanged, checks + E2E green. JS 787.10 kB, Meta
+  1,783,874 B (still <1.8 MB); cumulative over the +5 kB guard, **nothing trimmed**; final report T8.9.
