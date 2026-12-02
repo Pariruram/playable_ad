@@ -90,6 +90,8 @@ and keeps `start(time, look?)` because the app seeds `director.look`. `WashStage
 `isWashing` argument is optional and defaults to the injected port, so the app calls the two-argument
 `Stage` form. `tests/unit/camera-director.test.ts` covers pose/idle/stop/viewport behavior and
 `tests/unit/stage-contract.test.ts` proves compile-time assignability of both stages to `Stage`.
+`WashStage`, `TuneStage`, `FinaleStage` and `StrokeInput`/end-card accept an optional injected
+`EventBus` (default `gameBus`); `game-app.ts` passes its bus, so stages are fake-bus ready.
 
 ## Behavior preservation
 
@@ -114,7 +116,7 @@ and keeps `start(time, look?)` because the app seeds `director.look`. `WashStage
 npm run typecheck      PASS
 npm run test           PASS  16 files / 95 tests
 npm run lint           PASS
-npm run build          PASS  dist JS 787.20 kB (gzip 211.52 kB)
+npm run build          PASS  dist JS 787.28 kB (gzip 211.59 kB)
 npm run build:all      PASS  meta / google / tiktok / preview
 npm run audit:ad       PASS  4/4 networks
 npm run test:e2e       PASS  1 test / ~2.1 min
@@ -129,13 +131,13 @@ CTA exactly once, no console/page errors.
 
 | Artifact | Stage 7 baseline | Stage 8 | Delta |
 |---|---|---|---|
-| `dist` JS | 776.01 kB | 787.20 kB | **+11.19 kB** |
-| `dist` JS gzip | 207.28 kB | 211.52 kB | **+4.24 kB** |
-| Meta single HTML | 1,772,764 B | 1,783,975 B | **+11,211 B** |
-| Google HTML | 1,830,911 B | 1,842,122 B | +11,211 B |
-| TikTok HTML | 1,830,938 B | 1,842,149 B | +11,211 B |
-| Google ZIP | 935,846 B | 940,149 B | +4,303 B |
-| TikTok ZIP | 935,965 B | 940,268 B | +4,303 B |
+| `dist` JS | 776.01 kB | 787.28 kB | **+11.27 kB** |
+| `dist` JS gzip | 207.28 kB | 211.59 kB | **+4.31 kB** |
+| Meta single HTML | 1,772,764 B | 1,784,035 B | **+11,271 B** |
+| Google HTML | 1,830,911 B | 1,842,182 B | +11,271 B |
+| TikTok HTML | 1,830,938 B | 1,842,209 B | +11,271 B |
+| Google ZIP | 935,846 B | 940,208 B | +4,362 B |
+| TikTok ZIP | 935,965 B | 940,329 B | +4,364 B |
 
 The Stage 8 internal guard was `+5 KB`; the refactor is **~+11 kB** because extracting modules and
 adding disposal/hooks costs real bytes. Per explicit direction, **no working code, feature, effect,

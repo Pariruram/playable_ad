@@ -1,7 +1,7 @@
 # Stage 8 — Independent review
 
 Status: **completed** (controller-performed at explicit user direction; Seaglass free-limit unavailable)  
-Scope: T8.6, T8.7, T8.8, T8.9, T8.10 and the process record.  
+Scope: T8.6, T8.7, T8.8, T8.9, T8.10, T8.12 and the process record.  
 Verdict: **PASS WITH NOTES** — no blocker; controller-completed work is acceptable to keep.
 
 ## Verdicts
@@ -13,24 +13,23 @@ Verdict: **PASS WITH NOTES** — no blocker; controller-completed work is accept
 | T8.8 GameApp | **PASS WITH NOTES** | `app.ts` 2 lines; frame order/dispose/timings match the pre-split app; `game-app.ts` is 267 lines vs plan target `<150` |
 | T8.9 verification docs | **PASS** | current tree: 16 files / 95 tests, E2E 1 passed, audit 4/4, sizes match `docs/stage-8-verification.md` |
 | T8.10 Stage conformance | **PASS** | `WashStage`/`FinaleStage extends Stage`; app uses `wash.update(dt,time)` / `finale.update(dt,time)`; `npm run check` green |
+| T8.11 review | **PASS WITH NOTES** | this report |
+| T8.12 bus injection | **PASS** | `bus?: EventBus` added to Wash/Finale/StrokeInput/end-card; app passes its bus; no direct `gameBus.emit` in stages/input |
 
 ## Findings
 
-### 1. should-fix — stages still hardcode the singleton bus
+### 1. resolved — stages hardcoded the singleton bus
 
-`TuneStage` accepts an injected bus, but the other stages/input do not:
+Originally `WashStage`, `FinaleStage`, `end-card-view` and `StrokeInput` imported `gameBus` directly,
+so only `TuneStage` was fake-bus testable. Fixed in `6d1b042`:
 
-- `src/stages/wash/wash-stage.ts:3` imports `gameBus`; emits at `:124`, `:178`, `:183`;
-  `WashStageOptions` (`:28-50`) has no `bus`.
-- `src/stages/finale/finale-stage.ts:3` imports `gameBus`; emits at `:244`, `:254`;
-  `FinaleStageOptions` (`:77-89`) has no `bus`.
-- `src/stages/finale/end-card-view.ts:1,39` emits `finale:cta` on `gameBus` with no injection.
-- `src/input/stroke-input.ts:2,58,138` emits `input:*` on `gameBus` with no injection.
+- `WashStageOptions`, `FinaleStageOptions`, `StrokeInputOptions` accept `bus?: EventBus`
+  (default `gameBus`);
+- `createEndCardView(host, bus)` accepts the bus;
+- `game-app.ts` passes its `bus` to wash, finale, tune and input.
 
-The plan DoD says stages should be “testable with fake bus/ports”. `TuneStage` is; the others are
-not. This is a real testability gap, not a behavior bug. Recommended follow-up: add optional
-`bus?: EventBus` to those options, default to `gameBus`, pass the app bus from `game-app.ts`, and add
-a small fake-bus test where practical.
+`Select-String` now finds **no** `gameBus.emit` in `src/stages` or `src/input`; only the default
+fallback/import remains.
 
 ### 2. note — `game-app.ts` exceeds the target line count
 
@@ -60,9 +59,10 @@ npm run check:all
   typecheck            PASS
   test                 PASS  16 files / 95 tests
   lint                 PASS
-  build:all            PASS  meta 1,783,975 B; google zip 940,149 B; tiktok zip 940,268 B
+  build:all            PASS  meta 1,784,035 B; google zip 940,208 B; tiktok zip 940,329 B
   audit:ad             PASS  4/4 networks
 
+npm run build          PASS  JS 787.28 kB / gzip 211.59 kB
 npm run test:e2e       PASS  1 test, ~2.2 min
 git status             clean
 ```
@@ -81,5 +81,5 @@ current `16 / 95` count and current sizes.
 
 ## Recommendation
 
-Keep T8.6–T8.10. Schedule the bus-injection follow-up (finding 1) before declaring the architecture
-fully closed; the `game-app.ts` line-count target is a soft note.
+Keep T8.6–T8.12. The bus-injection finding is resolved; the remaining `game-app.ts` line-count target
+is a soft note, not a DoD blocker. External T7.4/CTA/MRAID/audio/Meta items remain as listed.

@@ -660,3 +660,7 @@ npm run check               # lint + typecheck + unit + build + audit
   compile-time only. External T7.4/CTA/MRAID/audio/Meta items unchanged.
 - 2026-12-02: T8.12 planned: inject `EventBus` into `WashStage`, `FinaleStage`, end-card and
   `StrokeInput` (default `gameBus`) and pass the app bus from `game-app.ts`; resolves T8.11 finding 1.
+- 2026-12-02: T8.12 complete (`6d1b042`): bus injection done; no direct `gameBus.emit` in
+  `src/stages`/`src/input`. Checks + E2E green. Final JS 787.28 kB / gzip 211.59 kB; Meta
+  1,784,035 B; Google ZIP 940,208 B; TikTok ZIP 940,329 B. T8.11 finding 1 resolved; Stage 8
+  process/DoD closed except external T7.4/CTA/MRAID and explicitly deferred audio/Meta work.

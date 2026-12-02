@@ -53,13 +53,18 @@ Verification: `docs/stage-8-verification.md`
   - Verdict PASS WITH NOTES; controller-completed work accepted.
   - Open should-fix: inject `EventBus` into Wash/Finale/StrokeInput for fake-bus tests.
 
+- [x] **T8.12 — Bus injection** (`6d1b042`)
+  - `WashStage`, `FinaleStage`, end-card and `StrokeInput` accept `bus?: EventBus` (default `gameBus`);
+    `game-app.ts` passes its bus. No direct `gameBus.emit` remains in stages/input.
+
 ## Final state
 
 - `src/app.ts`: 2 lines, no gameplay.
 - All shaders in `.glsl`; no shader strings in TS.
 - Stages/views separated; discrete events on the typed bus; per-frame updates direct.
-- `WashStage`, `TuneStage`, `FinaleStage` implement the `Stage` contract.
+- `WashStage`, `TuneStage`, `FinaleStage` implement the `Stage` contract; stages/input accept an
+  injected bus.
 - Audio module untouched (Foley deferred).
-- Size: JS 787.20 kB / gzip 211.52 kB; Meta 1,783,975 B (≤1.8 MiB target).
+- Size: JS 787.28 kB / gzip 211.59 kB; Meta 1,784,035 B (≤1.8 MiB target).
 - Over the internal +5 KB guard; nothing trimmed to compensate.
 - T7.4 manual QA still open; `CTA_URL`, MRAID builds and device runs remain external.
