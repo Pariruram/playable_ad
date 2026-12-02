@@ -49,7 +49,7 @@ MRAID builds stay skipped.
   - Acceptance: workflow file is valid YAML; local `npm run check:all` passes.
   - Commit: `ci: add full playable check pipeline`
 
-- [ ] **T6.4 — README + architecture docs**
+- [x] **T6.4 — README + architecture docs**
   - Root `README.md`: what the ad is, stack (three.js WebGL), commands (`dev`, `build:ad`,
     `build:all`, `audit:ad`, `assets:optimize`, `assets:atlas`, `test`, `test:e2e`), network matrix,
     size budgets, CTA_URL policy, architecture tree, QA checklist.
