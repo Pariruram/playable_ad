@@ -64,7 +64,10 @@ export function createStrokeInput(options: StrokeInputOptions): StrokeInput {
     if (lastScreen) {
       const dx = x - lastScreen[0];
       const dy = y - lastScreen[1];
-      const count = Math.min(MAX_SUBDIVISIONS, Math.max(1, Math.ceil(Math.hypot(dx, dy) / SUBDIVIDE_PX)));
+      const count = Math.min(
+        MAX_SUBDIVISIONS,
+        Math.max(1, Math.ceil(Math.hypot(dx, dy) / SUBDIVIDE_PX)),
+      );
       for (let index = 1; index <= count; index++) {
         out.push([lastScreen[0] + (dx * index) / count, lastScreen[1] + (dy * index) / count]);
       }

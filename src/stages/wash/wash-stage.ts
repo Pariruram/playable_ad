@@ -20,7 +20,10 @@ const HARDNESS = 0.69;
 /** Screen-readback cadence (ms) when edited. */
 const READBACK_MS = 330;
 
-type ViewWash = { measure(camera: PerspectiveCamera): number; sweep(camera: PerspectiveCamera): void };
+type ViewWash = {
+  measure(camera: PerspectiveCamera): number;
+  sweep(camera: PerspectiveCamera): void;
+};
 
 export interface WashStageOptions {
   renderer: WebGLRenderer;
@@ -318,4 +321,3 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
 
   return washStage;
 }
-
