@@ -1,5 +1,9 @@
 node_modules/
 dist/
+art/
+docs/
+legacy/
+tasks/
 .versions/
 coverage/
 playwright-report/
