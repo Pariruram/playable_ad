@@ -367,3 +367,24 @@ npm run check               # lint + typecheck + unit + build + audit
   `ExitApi`/`FbPlayableAd`/`mraid.open`; Unity/AppLovin only `mraid.open`.** Known gaps: `CTA_URL` TBD; no real
   network previews (Google/Meta/TikTok/Unity/AppLovin); no device QA (Stage 7); Playwright E2E not added (Stage 6);
   plan §5 JS-minified ≤600 KB not met (Meta whole-file ≤1.8 MB met; not hidden).
+- 2026-12-02: **Stage 6 complete** (four commits + this docs commit; T6.1 `59b3bc8` `test(core): cover fsm progress
+  and content`; T6.2 `c7dd497` `test(e2e): cover production playable flow`; T6.3 `4b85c1f` `ci: add full playable
+  check pipeline`; T6.4 `66bc3a4` `docs: add production readme and network matrix`; T6.5 `docs: record stage 6 test
+  and docs pass`): tests + docs. **Vitest 12 test files / 60 tests** (was 9/37; T6.1 added FSM guards/transitions,
+  `ENOUGH` progress mapping 50/100/baseline, `src/content.ts` RU keys; CTA-once already covered; deterministic no
+  browser/WebGL). **Playwright E2E** `@playwright/test`, `playwright.config.ts`, `tests/e2e/playable.spec.ts`
+  (`test:e2e`; `npm run build:all` first; production `dist/ad/meta/index.html`, `file://`, headless Chromium,
+  SwiftShader `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`, one worker, 180 s/20 s,
+  local `chromium-1248`/`chromium_headless_shell-1248`, `npx playwright install --with-deps chromium` CI): loader
+  hidden, canvas present, no console errors, **zero http(s) after load**, **no localStorage writes**, full flow real
+  pointer **idle→tap→wash→turn→tune×3→end-card CTA**, `FbPlayableAd.onCTAClick` stub **exactly once**; **two
+  consecutive passes ~2.1 min each, no flake**; SwiftShader. `npm run check:all` = typecheck + test + lint + `build:all`
+  + `audit:ad`; **typecheck + 60 tests + lint + `build:all` + audit 5/5**; **`npm run format:check` passes**. CI
+  `.github/workflows/ci.yml` (valid YAML): **Node 22**, `npm ci`, typecheck, test, lint, `format:check`, `build:all`,
+  `audit:ad`, `npx playwright install --with-deps chromium`, `test:e2e`. **README `README.md` + `docs/network-matrix.md`**
+  (T6.4); `design.md` unchanged. Verified in `docs/stage-6-verification.md`; `task.md` archived to `tasks/phase-6.md`.
+  Known gaps: **`CTA_URL` TBD so MRAID Unity/AppLovin not built**; **no real network preview tests**; **no physical-device
+  QA** (Stage 7); **no replay**; **RU only**; **first-frame timing not benchmarked on mid device**; **E2E uses
+  SwiftShader**; **JS-budget exception: plan §5 JS-minified ≤600 KB not met (JS minified ~776 KB) but binding Meta
+  single HTML 1,772,554 B ≤1.8 MB cap met** (not hidden; `docs/stage-6-verification.md`). No source/asset/package
+  changes; not pushed; no worktrees.

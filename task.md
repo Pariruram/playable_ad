@@ -58,7 +58,7 @@ MRAID builds stay skipped.
   - Acceptance: a new developer can build/audit/test without reading chat history.
   - Commit: `docs: add production readme and network matrix`
 
-- [ ] **T6.5 — Stage 6 verification**
+- [x] **T6.5 — Stage 6 verification**
   - `docs/stage-6-verification.md`: test counts, E2E result, CI/check output, README links, known gaps.
   - Archive `task.md` to `tasks/phase-6.md`; update `plan.md` change log.
   - Commit: `docs: record stage 6 test and docs pass`
