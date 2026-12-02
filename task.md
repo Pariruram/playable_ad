@@ -18,7 +18,7 @@ and skips MRAID because `CTA_URL` is TBD. Audit is 4/4.
 
 ## Checklist
 
-- [ ] **T7.1 — Automated final gate**
+- [x] **T7.1 — Automated final gate**
   - Clean `dist/ad`; run `build:all`, `audit:ad`, `format:check`, `check:all`, `test:e2e`.
   - Record final artifact sizes, audit summary, test counts and E2E result.
   - Acceptance: all commands exit 0; no stale network artifacts.
