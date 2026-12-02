@@ -88,7 +88,6 @@ export async function createGameApp(
     camera,
     body: hero.body,
     car: hero.car,
-    canvas,
     hud,
     isWashing: flow.isWashing,
     reducedMotion: () => reduced.matches,

@@ -437,7 +437,8 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
 - **Portrait framing**: camera Y is clamped to a 4.2-unit arm (camera ≈ y 5.06) on tall screens, so
   the camera no longer rises above the garage roof/lamps; horizontal distance still adapts to aspect.
 - **Cheap picking**: stroke raycasts hit a 512-point convex proxy of the body instead of all body
-  triangles; local coordinates stay in body space, so the dirt brush is unchanged in intent.
+  triangles; screen->NDC uses `innerWidth/innerHeight` (no `getBoundingClientRect` layout read per
+  point). Local coordinates stay in body space, so the dirt brush intent is unchanged.
 - **Compositing**: removed `mix-blend-mode: screen` from the jet/shine and the double
   `drop-shadow` from glints; backdrop compositing is now plain transparency.
 - **No black frames**: window/quality resizes are applied at the next frame boundary before drawing;
@@ -773,6 +774,9 @@ npm run check               # lint + typecheck + unit + build + audit
 - 2026-12-02: T9.0 env-size correction: PMREM was replaced by the 64 px cube target itself
   (`CubeReflectionMapping`, mipmapped), so the actual material env is 64×64; dev `__ad.state()`
   reports `envMap: [64, 64]`. Final Meta 1,797,368 B; Google ZIP 944,856 B; TikTok ZIP 944,980 B.
+- 2026-12-02: T9.0 layout pass: `rayHit` no longer calls `getBoundingClientRect` per point (uses
+  viewport size); removes the layout bars from the wash pointer profile. Final Meta 1,797,345 B;
+  Google ZIP 944,850 B; TikTok ZIP 944,973 B.
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.

@@ -43,8 +43,6 @@ export interface WashStageOptions {
   body: Mesh;
   /** Whole car root (view-wash occlusion proxies). */
   car: Object3D;
-  /** Canvas for screen->NDC conversion. */
-  canvas: HTMLElement;
   /** HUD root (wash-fx elements) + tracker (wash meter). */
   hud: Hud;
   /** Live `flow.isWashing()`. */
@@ -96,7 +94,7 @@ export interface WashStage extends Stage {
  * (and `audio:cue`) on `gameBus`; no per-frame events.
  */
 export async function createWashStage(options: WashStageOptions): Promise<WashStage> {
-  const { renderer, scene, camera, body, car, canvas, hud, isWashing, reducedMotion } = options;
+  const { renderer, scene, camera, body, car, hud, isWashing, reducedMotion } = options;
   const bus = options.bus ?? gameBus;
   const idle = options.idle ?? (() => false);
   const strokeActive = options.strokeActive ?? (() => false);
@@ -173,11 +171,10 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
   }
 
   function rayHit(x: number, y: number): Vector3 | null {
-    const bounds = canvas.getBoundingClientRect();
-    pointer.set(
-      ((x - bounds.left) / bounds.width) * 2 - 1,
-      1 - ((y - bounds.top) / bounds.height) * 2,
-    );
+    // The canvas is a fixed full-window layer; avoid a layout read (`getBoundingClientRect`) per point.
+    const width = globalThis.innerWidth || 1;
+    const height = globalThis.innerHeight || 1;
+    pointer.set((x / width) * 2 - 1, 1 - (y / height) * 2);
     raycaster.setFromCamera(pointer, camera);
     return raycaster.intersectObject(hitTarget, false)[0]?.point ?? null;
   }

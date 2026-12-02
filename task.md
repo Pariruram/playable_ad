@@ -36,7 +36,7 @@ Rule: **one task item = one commit**.
 
 ```text
 check:all        PASS  16 files / 97 tests, lint, build:all, audit 4/4
-build            Meta 1,797,368 B; Google/TikTok ZIPs ~944,856/944,980 B
+build            Meta 1,797,345 B; Google/TikTok ZIPs ~944,850/944,973 B
 test:e2e         PASS  1 test, ~1.2 min (was ~2.1 min)
 perf probe       input dispatch 2.5–3.2 ms for 400 moves; no gameplay long tasks;
                  max boot long task 165 ms (was 507–883 ms)
@@ -55,4 +55,5 @@ portrait shot    car + garage visible; roof/lamps no longer cover the view
   runtime garage PointLights/rim are gone on all profiles. Env map is the 64 px cube itself
   (`envMap: [64,64]` at runtime), not PMREM output.
 - Window/quality resizes are applied before the draw; screencast probe found no dark frame.
+- `rayHit` uses viewport dimensions directly; no per-point `getBoundingClientRect` layout.
 - Baked lighting/AO, tune-part prebuild and render-on-demand remain optional follow-ups.
