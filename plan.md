@@ -608,3 +608,10 @@ npm run check               # lint + typecheck + unit + build + audit
   physical-device QA; E2E SwiftShader; no device FPS/first-frame-ms; **JS-minified ≤600 KB not met (~775 KB) but
   binding Meta ≤1.8 MB met**; triangle idle/front ~67k exception; T4.4 async readback deferred; no replay; RU only;
   no real `CTA_URL`. **T7.4 manual sign-off left `[ ]`, NOT marked complete.**
+- 2026-12-02: Stage 8 progress (T8.0 `c85ceb8`, T8.1 `4fc1823`, T8.2 `416a5df` + `d5f374f`,
+  T8.3 `28d4754`): typed bus + 15 tests; 17 `.glsl` files with `?raw` and `defines`; `CameraDirector`
+  + poses with bit-identical framing; `StrokeInput` + `WashStage` with wash state/scoring/timers and
+  `wash:*` events. `app.ts` 694 → 422 lines. Checks green (78 tests), E2E ~2.2 min full flow.
+  Size vs Stage-8 baseline: JS 776.01 → 781.07 kB (**+5.06 kB**), Meta 1,772,764 → 1,777,813 B
+  (**+5,049 B**). Guard exceeded by ~50 B from genuine new modules; **no code, feature or visual was
+  trimmed to compensate** (per user directive). Final size decision deferred to T8.9.
