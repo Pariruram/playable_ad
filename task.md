@@ -108,7 +108,7 @@ Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B
   - Acceptance: draw calls reduced; full flow smoke; typecheck/test/lint/build.
   - Commit: `perf(wash): merge washer static geometry`
 
-- [ ] **T4.5 — Stage 4 verification**
+- [x] **T4.5 — Stage 4 verification**
   - `docs/stage-4-verification.md`: GLB before/after, JS size, texture sizes, first-frame timing,
     draw calls/triangles, pixel-ratio behavior, full-flow smoke.
   - Archive `task.md` to `tasks/phase-4.md`; update `plan.md` change log.

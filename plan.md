@@ -308,3 +308,32 @@ npm run check               # lint + typecheck + unit + build + audit
   `AnimationMixer` + curve camera, baked coverage atlas and runtime loader. JS 758.95 → 774.91 kB
   (net **+15.96 kB**; gzip 202.31 → 206.65 kB). Verified in `docs/stage-3.5-verification.md`;
   `task.md` archived to `tasks/phase-3.5.md`.
+- 2026-12-02: Stage 4 complete (seven commits, `1db472e`…`91d08a8`): assets + performance.
+  Verified in `docs/stage-4-verification.md`; `task.md` archived to `tasks/phase-4.md`.
+  Commits: `1db472e` build(assets): optimize runtime coupe model (T4.1); `294bfa0` test(assets): validate
+  optimized runtime model (T4.2); `989fd53` perf(renderer): precompile shaders and adapt pixel ratio (T4.3);
+  `c130590` docs: defer async readback with evidence (T4.4); `455e43a` perf(finale): cull night road until
+  launch (T4.6); `497b94b` fix(car): restore damage through attribute API (T4.7); `91d08a8` perf(wash): merge
+  washer static geometry (T4.8). Key metrics:
+  - GLB `public/models/coupe-game.glb` **1,517,776 B → 701,908 B (−53.8%)**; ≤800 KB met; baseColor 1280²
+    JPEG 400,770 B → 1024² **190,652 B**; metallicRoughness 768² JPEG 148,021 B → 512² **66,431 B**; normal
+    768² PNG 434,381 B → 512² JPEG q92 **39,369 B**; total image 983,172 B → 296,452 B; NORMAL 10-bit /
+    TEXCOORD_0+1 12-bit quantization (`KHR_mesh_quantization`, POSITION float32); **no meshopt**; 9 nodes,
+    `TEXCOORD_1`/`uv1`, tire extras `center`/`radius`/`outerX`, one material, embedded textures preserved;
+    `art/source/coupe.glb` untouched. Reproducible `npm run assets:optimize`; `npm run assets:atlas`.
+  - JS minified **774.91 kB / 206.65 kB gzip → 777.30 kB / 207.62 kB gzip**; `npm run build` passes
+    (plan ≤600 kB JS not met; Meta single-HTML packaging → Stage 5).
+  - Rendering: `renderer.compileAsync(scene, camera)` before first frame; loader until first rendered frame;
+    single `setAnimationLoop`. Adaptive DPR **1.65 → 1.35 → 1.15 → 1.0**, hysteresis, never above 1.65 cap;
+    pixelRatio 1 on DPR=1. Night road hidden until launch (`nightRoad.setVisible`). Washer `gun` static meshes
+    merged by material+attributes. **Draw calls idle/front ~82–83 → ~68–69 → 37; turn 26.** Targets:
+    **draw calls ≤60 met; triangles ≤50k met during gameplay but idle/front exception 67,133** (~+18k washer
+    viewmodel; documented, not hidden; no art deleted; triangles unchanged). Turn **26 / 48,981**.
+  - T4.4 async readback **deferred**; sync `readRenderTargetPixels`, **330 ms** cadence, progress semantics
+    unchanged; `readRenderTargetPixelsAsync` available but conditions not met; evidence in
+    `docs/stage-4-performance.md`; re-evaluate Stage 7. Sync 330 ms remains.
+  - T4.7 NaN fixed: `createHero` via `getX/getY/getZ` + `setXYZ` (`BufferAttribute` + `InterleavedBufferAttribute`);
+    body position/normal/uv1 non-finite 0; `atlas.unwrap` non-finite 0; `computeBoundingSphere` NaN warning gone.
+  - Tests **6 files / 28**; typecheck/lint/build green. **Known gaps:** Meta single-file total not yet packaged
+    (Stage 5); first-frame timing not benchmarked on a mid device (Stage 7); **`CTA_URL` TBD**; triangle idle
+    exception (washer viewmodel ~+18k).
