@@ -3,6 +3,7 @@ import type {
   HemisphereLight,
   PerspectiveCamera,
   Scene,
+  WebGLCubeRenderTarget,
   WebGLRenderer,
 } from "three";
 import type { AdPort } from "../types";
@@ -50,6 +51,7 @@ export interface GamePlatform {
   hud: Hud;
   flow: Flow;
   reduced: MediaQueryList;
+  environment: WebGLCubeRenderTarget;
 }
 
 export interface GameAppOptions {
@@ -239,7 +241,17 @@ export async function createGameApp(
     resume: () => loop.resume(),
   });
 
-  installDebug({ flow, wash, tune, finale, audio, hud, ad, renderer: rendererHandle });
+  installDebug({
+    flow,
+    wash,
+    tune,
+    finale,
+    audio,
+    hud,
+    ad,
+    renderer: rendererHandle,
+    environment: platform.environment,
+  });
 
   try {
     await Promise.all([renderer.compileAsync(scene, camera), wash.warmup(renderer)]);

@@ -1,6 +1,7 @@
 import type { AdPort } from "../types";
 import type { AudioPort } from "../audio/audio";
 import type { RendererHandle } from "../core/renderer";
+import type { WebGLCubeRenderTarget } from "three";
 import type { FinaleStage } from "../stages/finale/finale-stage";
 import type { TuneStage } from "../stages/tune/tune-stage";
 import type { WashStage } from "../stages/wash/wash-stage";
@@ -16,6 +17,7 @@ export interface DebugOptions {
   hud: Hud;
   ad: AdPort;
   renderer: RendererHandle;
+  environment: WebGLCubeRenderTarget;
 }
 
 /** Install the dev-only `window.__ad` inspector; stripped in release builds. */
@@ -28,6 +30,7 @@ export function installDebug({
   hud,
   ad,
   renderer,
+  environment,
 }: DebugOptions): void {
   if (!import.meta.env.DEV) {
     return;
@@ -48,6 +51,7 @@ export function installDebug({
       drawCalls: renderer.renderer.info.render.calls,
       triangles: renderer.renderer.info.render.triangles,
       pixelRatio: renderer.getPixelRatio(),
+      envMap: [environment.width, environment.height],
     }),
     score: () => wash.readScore(),
     cta: () => ad.openStore(),

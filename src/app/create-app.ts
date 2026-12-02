@@ -1,11 +1,11 @@
 import {
   Color,
   CubeCamera,
+  CubeReflectionMapping,
   DirectionalLight,
   HalfFloatType,
   HemisphereLight,
   LinearMipmapLinearFilter,
-  PMREMGenerator,
   Scene,
   WebGLCubeRenderTarget,
 } from "three";
@@ -36,21 +36,18 @@ export async function createApp(): Promise<App> {
   const scene = new Scene();
   scene.background = new Color("#263747");
 
-  const pmrem = new PMREMGenerator(renderer);
-  const room = new RoomEnvironment();
-  // Bake the studio environment at 64 px; the old fromScene path produced a much larger cubeUV.
+  // 64 px studio cube used directly as the environment (no 256 px PMREM expansion).
   const cubeTarget = new WebGLCubeRenderTarget(64, {
     type: HalfFloatType,
     generateMipmaps: true,
     minFilter: LinearMipmapLinearFilter,
   });
   const cubeCamera = new CubeCamera(0.1, 100, cubeTarget);
+  const room = new RoomEnvironment();
   cubeCamera.update(renderer, room);
-  const environment = pmrem.fromCubemap(cubeTarget.texture);
-  cubeTarget.dispose();
   room.dispose();
-  pmrem.dispose();
-  scene.environment = environment.texture;
+  cubeTarget.texture.mapping = CubeReflectionMapping;
+  scene.environment = cubeTarget.texture;
   scene.environmentIntensity = 0.78;
 
   const hemi = new HemisphereLight("#daefff", "#283442", 1.35);
@@ -92,6 +89,7 @@ export async function createApp(): Promise<App> {
     hud,
     flow,
     reduced,
+    environment: cubeTarget,
   };
 
   return createGameApp(platform);

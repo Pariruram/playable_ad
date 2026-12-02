@@ -449,8 +449,9 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
 - **Baked garage light/AO**: the four work lamps and cyan rim are baked into per-vertex colors on the
   merged garage meshes (plus height/normal AO); runtime garage PointLights and the rim light are
   removed on every profile. Gate/front keep their original materials.
-- **Small env map**: PMREM now comes from a 64 px cube capture of `RoomEnvironment` instead of a
-  full-resolution `fromScene` cubeUV; environment intensity stays 0.78.
+- **Small env map**: `scene.environment` is now the **64 px cube capture of `RoomEnvironment`**
+  directly (CubeReflectionMapping, mipmapped), not PMREM output. Runtime debug reports
+  `envMap: [64, 64]`; intensity stays 0.78. No 256 px cubeUV is generated.
 
 ### Evidence
 
@@ -459,6 +460,7 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
 - `npm run test:e2e`: full flow **~1.1–1.3 min** (previously ~2.1 min).
 - Screenshot after baked garage lighting + 64 px env: car and garage readable; the merged
   standard materials keep vertex colors without black gate/walls.
+- Dev runtime `__ad.state()` reports `envMap: [64, 64]` (direct cube target, no PMREM expansion).
 - Final artifacts: Meta 1,797,355 B; Google ZIP 944,861 B; TikTok ZIP 944,984 B.
 - Portrait screenshot after the camera clamp shows the car and garage; the roof/lamps no longer cover
   the view.
@@ -768,6 +770,9 @@ npm run check               # lint + typecheck + unit + build + audit
   with height/normal AO; runtime garage PointLights and rim removed (key + hemisphere + env remain);
   env map now a 64 px cube capture of RoomEnvironment. Visual screenshot checked; checks/E2E green.
   Final Meta 1,797,355 B; Google ZIP 944,861 B; TikTok ZIP 944,984 B.
+- 2026-12-02: T9.0 env-size correction: PMREM was replaced by the 64 px cube target itself
+  (`CubeReflectionMapping`, mipmapped), so the actual material env is 64×64; dev `__ad.state()`
+  reports `envMap: [64, 64]`. Final Meta 1,797,368 B; Google ZIP 944,856 B; TikTok ZIP 944,980 B.
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.
