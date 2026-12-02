@@ -113,6 +113,7 @@ export function createWashMeter(root: HTMLElement): WashMeter {
   const textElement = text;
   const dashes = fillElement.querySelectorAll<SVGElement>(".wm-dash");
   const dropPool = Array.from(root.querySelectorAll<SVGElement>(".wm-drop"));
+  const TWEEN_MS = 420;
   let shown = 0;
   let value = 0;
   let tween: { from: number; to: number; start: number; gain: number; burst: boolean } | null =
@@ -160,6 +161,9 @@ export function createWashMeter(root: HTMLElement): WashMeter {
     }
     splashElement.setAttribute("visibility", next > 0.15 && next < 99.7 ? "visible" : "hidden");
     splashElement.setAttribute("transform", `rotate(${next * 3.6} 60 60)`);
+    // Keep the number in sync with the ring: the target is updated by set(), but the visible
+    // value follows the tween. Updating text only here prevents a number jump ahead of the arc.
+    textElement.textContent = String(Math.round(next));
   }
 
   function set(next: number, motion = true): void {
@@ -168,7 +172,6 @@ export function createWashMeter(root: HTMLElement): WashMeter {
     }
     const gain = next - value;
     value = next;
-    textElement.textContent = String(next);
     root.setAttribute("aria-valuenow", String(next));
     root.dataset.full = String(next === 100);
     root.dataset.three = String(next >= 100);
@@ -197,7 +200,11 @@ export function createWashMeter(root: HTMLElement): WashMeter {
     if (!tween) {
       return;
     }
-    const t = Math.min(1, Math.max(0, (now - tween.start) / 290));
+    // UI tween time is taken from the same clock as set(); the renderer loop timestamp can be
+    // offset in some browsers (and is not used for gameplay timing here).
+    void now;
+    const current = performance.now();
+    const t = Math.min(1, Math.max(0, (current - tween.start) / TWEEN_MS));
     render(tween.from + (tween.to - tween.from) * (1 - (1 - t) ** 3));
     if (!tween.burst && tween.gain > 0 && t >= 0.53) {
       tween.burst = true;
