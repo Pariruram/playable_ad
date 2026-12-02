@@ -1,51 +1,46 @@
-# Stage 8 / T8.1 — Extract wash shader sources
+# Stage 8 / T8.2 — CameraDirector
 
 Active stage: **8 of 8**  
 Plan: `plan.md` §3.7  
-Previous: T8.0 (`c85ceb8`)  
+Previous: T8.1 (`4fc1823`)  
 Subagent model: **`opencode/seaglass-alpha-free`**  
 Rule: **one task item = one commit**.
 
 ## Context
 
-All shader strings live in exactly two files:
-`src/stages/wash/surface-dirt.ts` and `src/stages/wash/view-wash.ts`.
-No `.glsl` files, no `?raw`, no `ShaderChunk` mutation today.
-
-Target directory: `src/stages/wash/shaders/`.
+`src/core/camera-rig.ts` currently owns AnimationMixer clips, idle CatmullRomCurve3, direct pose application
+and `stop()` for finale handoff. `src/app.ts` still computes `startArm`, `azimuth`, tune poses and passes
+samplers into `rig.animate`. Move all camera choreography into `src/camera/` and remove camera state from
+`app.ts`.
 
 ## Checklist
 
-- [x] **T8.1 — Shader extraction**
-  - Create:
-    - `pack.glsl`
-    - `screen.vert.glsl` (shared fullscreen vertex for reduce/probe; avoids duplicating `SCREEN_VERTEX`)
-    - `brush.vert.glsl`, `brush.frag.glsl`
-    - `reduce.frag.glsl`, `probe.frag.glsl`
-    - `encode.vert.glsl`, `encode.frag.glsl`
-    - `auto.vert.glsl`, `auto.frag.glsl`
-    - `dirt/vertex_prefix.glsl`, `dirt/begin_vertex.glsl`, `dirt/fragment_prefix.glsl`
-    - `dirt/color_fragment.glsl`, `dirt/roughness_fragment.glsl`, `dirt/metalness_fragment.glsl`,
-      `dirt/clearcoat_fragment.glsl`
-  - Import all with `?raw`; remove `SCREEN_VERTEX` and `PACK_16` string constants.
-  - Replace `${BATCH}`, `${factor}`, `${size}`, `${n}` with `ShaderMaterial.defines`:
-    - brush: `BATCH: 16`
-    - reduce: `FACTOR: size / SMALL`, `SIZE: size`
-    - auto: `N: 144`
-  - `pack16/unpack16` exist only in `pack.glsl`; `reduce.frag` gets it by string concatenation
-    `packSource + reduceFrag` (no `ShaderChunk` global mutation) or a documented equivalent.
-  - `dirtAtlasUV` is a literal attribute name in GLSL; keep TS `uvName` for setAttribute/restore.
-  - Keep `.replace` search keys (`#include <color_fragment>`, etc.) in TS; patch bodies in `.glsl`.
-  - Preserve order/whitespace semantics:
-    `begin_vertex` → `color_fragment` → `roughnessmap_fragment` → `metalnessmap_fragment` →
-    `lights_physical_fragment`; re-insert the `#include` line in each patch.
-  - Keep `material.customProgramCacheKey = "surface-dirt-webgl-v1"`.
-  - No new dependencies; no changes to `src/audio`, stages, assets, package.
-  - No multiline GLSL strings left in TS.
-  - Acceptance: `npm run typecheck`, `npm run test`, `npm run lint`, `npm run build`,
-    `npm run test:e2e`; no shader compile errors; wash visuals/measure/sample identical;
+- [ ] **T8.2 — Extract camera director**
+  - Create `src/camera/director.ts` and `src/camera/poses.ts`.
+  - `CameraDirector` owns camera, look target, mixer/clips/idle, viewport.
+  - API:
+    - `readonly camera: PerspectiveCamera`
+    - `readonly look: Vector3`
+    - `setViewport(width, height)`
+    - `startIdle(now?)`
+    - `play(pose: "intro" | "turn" | "tune0" | "tune1" | "tune2", options?: { reducedMotion?: boolean })`
+    - `stop()` (finale takes direct control)
+    - `update(dt, now)`
+    - `dispose()`
+  - Move authored pose data (`startArm`, target look, tune poses, idle amplitude/speed/zoom) to
+    `poses.ts`/director constants.
+  - `app.ts` must no longer compute `angle`, `zoom`, `look`, `startArm`, `azimuth`, `tunePose`,
+    `new Vector3(...)` camera targets, or call `rig.applyView/animate`.
+  - `activate` calls `director.play("intro")`; `onTurn` calls `director.play("turn")`; tune `onStage`
+    calls `director.play("tune0|tune1|tune2")`; `finale.start(time, director.look)`; `director.stop()`
+    before finale.
+  - Keep FSM timers/`flow` behavior unchanged; only camera ownership moves.
+  - Delete/retire `src/core/camera-rig.ts`; no duplicate camera system.
+  - Keep visual framing identical, including reduced-motion instant poses and idle orbit.
+  - Acceptance: `rg "angle|zoom|startArm|azimuth|tunePose|rig\\." src/app.ts` only incidental
+    UI words; no camera math; typecheck/test/lint/build/E2E; screenshots of intro/turn/tune unchanged;
     size delta ≤5 KB.
-  - Commit: `refactor(wash): extract shader sources`
+  - Commit: `refactor(camera): extract camera director`
 
 ## Verification commands
 
@@ -59,8 +54,8 @@ npm run test:e2e
 
 ## Notes / risks
 
-- `?raw` typed by `vite/client`; `.glsl` files must use LF.
-- Do not use `#include <pack>` unless `ShaderChunk.pack` is registered; string concatenation is safer.
-- `FACTOR` is `size / SMALL` (8), `SIZE` 512; `N` 144.
-- Do not change uniforms/blending/render targets or the PBR patch semantics.
-- If byte-level visual/numeric equivalence cannot be shown, stop and report exact diff.
+- Do not change timings, FSM, wash/tune/finale behavior or visuals.
+- `finale` still controls the camera directly after `stop()`; do not run the mixer during launch.
+- `setViewport` must preserve the current pose or restart the active clip without jumps.
+- Keep the event bus out of this task; no app integration yet.
+- If pose equivalence cannot be shown, stop and report exact framing differences.
