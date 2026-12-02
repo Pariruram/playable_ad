@@ -19,6 +19,7 @@ const sparkle = (x: number, y: number, scale: number, opacity = 1): string =>
 export interface WashMeter {
   set(value: number, motion?: boolean): void;
   update(now: number): void;
+  dispose(): void;
 }
 
 export function createWashMeter(root: HTMLElement): WashMeter {
@@ -217,6 +218,12 @@ export function createWashMeter(root: HTMLElement): WashMeter {
     }
   }
 
+  function dispose(): void {
+    tween = null;
+    pop?.cancel();
+    pop = undefined;
+  }
+
   render(0);
-  return { set, update };
+  return { set, update, dispose };
 }

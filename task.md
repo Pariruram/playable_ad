@@ -15,7 +15,7 @@ Rule: **one task item = one commit**.
 
 ## Checklist
 
-- [ ] **T8.3 — Extract stroke input and wash stage**
+- [x] **T8.3 — Extract stroke input and wash stage**
   - Create `src/input/stroke-input.ts`:
     - canvas `pointerdown`, window `pointermove/up/cancel/blur`;
     - left button, active pointer, `setPointerCapture` try/catch, coalesced events, 7 px subdivision,

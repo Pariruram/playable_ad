@@ -44,6 +44,7 @@ export interface WashFx {
   celebration(): void;
   render(renderer: WebGLRenderer): void;
   state(): WashFxState;
+  dispose(): void;
 }
 
 export function createWashFx(scene: Scene, camera: Camera, elements: WashFxElements): WashFx {
@@ -60,16 +61,13 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
   }));
   const temp = new Object3D();
   const up = new Vector3(0, 1, 0);
-  const pool = new InstancedMesh(
-    new SphereGeometry(1, 7, 5),
-    new MeshBasicMaterial({
-      color: "#a6efff",
-      transparent: true,
-      opacity: 0.83,
-      depthWrite: false,
-    }),
-    count,
-  );
+  const poolMaterial = new MeshBasicMaterial({
+    color: "#a6efff",
+    transparent: true,
+    opacity: 0.83,
+    depthWrite: false,
+  });
+  const pool = new InstancedMesh(new SphereGeometry(1, 7, 5), poolMaterial, count);
   pool.instanceMatrix.setUsage(DynamicDrawUsage);
   pool.count = 0;
   pool.renderOrder = 4;
@@ -269,5 +267,10 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
     celebration,
     render: (renderer) => washer.render(renderer),
     state: () => ({ ...washer.state(), visible }),
+    dispose() {
+      scene.remove(pool);
+      pool.geometry.dispose();
+      poolMaterial.dispose();
+    },
   };
 }
