@@ -84,6 +84,24 @@ test("production Meta playable: no network, full flow, CTA once", async ({ page 
   await expect(page.locator("#tracker")).toBeVisible();
   await page.waitForTimeout(700);
 
+  // The tracker must stay centred while the progress wrapper pops. Sample its left edge across
+  // several progress updates; a pop applied to the tracker itself shifts this by ~half its width.
+  await page.evaluate(() => {
+    const scope = window as unknown as { __trackerXs?: number[] };
+    scope.__trackerXs = [];
+    const tracker = document.getElementById("tracker");
+    const start = performance.now();
+    const sample = (now: number) => {
+      if (tracker) {
+        scope.__trackerXs?.push(tracker.getBoundingClientRect().left);
+      }
+      if (now - start < 6000) {
+        requestAnimationFrame(sample);
+      }
+    };
+    requestAnimationFrame(sample);
+  });
+
   await wash(page, box);
   await page.waitForFunction(
     () => document.getElementById("tracker")?.getAttribute("aria-valuenow") === "50",
@@ -92,6 +110,13 @@ test("production Meta playable: no network, full flow, CTA once", async ({ page 
       timeout: 45_000,
     },
   );
+
+  const trackerXs = await page.evaluate(
+    () => (window as unknown as { __trackerXs?: number[] }).__trackerXs ?? [],
+  );
+  expect(trackerXs.length).toBeGreaterThan(1);
+  const trackerSpread = Math.max(...trackerXs) - Math.min(...trackerXs);
+  expect(trackerSpread, "tracker must not shift on the X axis while washing").toBeLessThan(2);
 
   // The turn button has an infinite attention animation, so Playwright cannot wait for stability.
   await page.locator("#turn").click({ force: true });

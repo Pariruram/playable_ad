@@ -62,7 +62,7 @@ export function createWashMeter(root: HTMLElement): WashMeter {
     return `<circle cx="${x}" cy="${y}" r="${0.19 + rand(index + 101) ** 3 * 0.69}" opacity="${0.13 + rand(index + 360) * 0.55}"></circle>`;
   }).join("");
 
-  root.innerHTML = `<svg viewBox="0 0 120 120" aria-hidden="true"><defs>
+  root.innerHTML = `<div class="wm-scale"><svg viewBox="0 0 120 120" aria-hidden="true"><defs>
   <radialGradient id="wm-face" cx="30%" cy="22%" r="83%"><stop stop-color="#42677d"></stop><stop offset=".47" stop-color="#243e50"></stop><stop offset=".79" stop-color="#142738"></stop><stop offset="1" stop-color="#0e1c2d"></stop></radialGradient>
   <linearGradient id="wm-edge" x1="0%" y1="0%" x2="90%" y2="100%"><stop stop-color="#e0fbff"></stop><stop offset=".21" stop-color="#53798b"></stop><stop offset=".52" stop-color="#142d45"></stop><stop offset=".78" stop-color="#83bcca"></stop><stop offset="1" stop-color="#24394e"></stop></linearGradient>
   <linearGradient id="wm-glass" x2="16%" y2="100%"><stop stop-color="#bafaff" stop-opacity=".69"></stop><stop offset=".19" stop-color="#4ee1f6" stop-opacity=".3"></stop><stop offset=".45" stop-color="#113b50" stop-opacity=".86"></stop><stop offset=".74" stop-color="#29d8ef" stop-opacity=".34"></stop><stop offset="1" stop-color="#7dffff" stop-opacity=".71"></stop></linearGradient>
@@ -100,14 +100,16 @@ export function createWashMeter(root: HTMLElement): WashMeter {
   <path d="M65 8.6Q69.7 3.3 70.4 4.5Q70.6 5.5 65 8.6ZM60 7Q61.5 .3 62.6 .9Q63.6 1.6 60 7ZM70 12.5Q76.1 10.6 76.1 11.7Q76 12.9 70 12.5Z"></path>
   <circle cx="55" cy="5.8" r="1.13" stroke="#bfffff" stroke-width=".23" fill="url(#wm-drops)"></circle><circle cx="72.4" cy="7.9" r=".76"></circle><circle cx="58.7" cy="14.2" r="1" fill="url(#wm-drops)"></circle><circle cx="64.6" cy="14" r=".75" fill="url(#wm-drops)"></circle>
   </g></g><g id="wm-droplets">${droplets}</g></svg>
-  <output aria-hidden="true"><span id="percent">0</span><small>%</small></output>`;
+  <output aria-hidden="true"><span id="percent">0</span><small>%</small></output></div>`;
 
+  const scale = root.querySelector<HTMLElement>(".wm-scale");
   const fill = root.querySelector<SVGGElement>("#wm-fill");
   const splash = root.querySelector<SVGGElement>("#wm-splash");
   const text = root.querySelector<HTMLElement>("#percent");
-  if (!fill || !splash || !text) {
+  if (!scale || !fill || !splash || !text) {
     throw new Error("Wash meter markup is incomplete.");
   }
+  const scaleElement = scale;
   const fillElement = fill;
   const splashElement = splash;
   const textElement = text;
@@ -184,7 +186,7 @@ export function createWashMeter(root: HTMLElement): WashMeter {
     tween = { from: shown, to: next, start: performance.now(), gain, burst: false };
     if (gain > 0) {
       pop?.cancel();
-      pop = root.animate(
+      pop = scaleElement.animate(
         [
           { transform: "scale(1)" },
           { transform: `scale(${1 + Math.min(0.104, 0.043 + gain * 0.004)})`, offset: 0.25 },
