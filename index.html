@@ -35,28 +35,31 @@
         hidden
       ></div>
       <button type="button" id="turn" class="turn" aria-label="Повернуть" hidden>
-        <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg
+          viewBox="0 0 64 64"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="7"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
           <path d="M18 16a21 21 0 1 1-5 26M17 7v12h12"></path>
         </svg>
       </button>
       <button type="button" id="mute" class="mute" aria-label="Выключить звук" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <path d="M4 9h4l5-4v14l-5-4H4z"></path>
-          <path class="mute-on" d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+          <path
+            class="mute-on"
+            d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8 8 0 0 1 0 12"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          ></path>
         </svg>
       </button>
-      <svg id="jet" class="jet" aria-hidden="true" hidden>
-        <defs>
-          <linearGradient id="water" gradientUnits="userSpaceOnUse">
-            <stop stop-color="#efffff"></stop>
-            <stop offset=".45" stop-color="#7adbff"></stop>
-            <stop offset="1" stop-color="#edfeff" stop-opacity=".35"></stop>
-          </linearGradient>
-        </defs>
-        <path id="spray" class="stream" fill="url(#water)" opacity=".68"></path>
-        <path id="core" class="stream" stroke="url(#water)" stroke-width="3" fill="none"></path>
-        <path id="flow" class="stream moving" stroke="#e7ffff" stroke-width="2.3" stroke-linecap="round" opacity=".85" fill="none"></path>
-      </svg>
       <div id="shine" class="shine" hidden></div>
       <div id="sparks" aria-hidden="true"></div>
       <p id="error" hidden></p>

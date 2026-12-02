@@ -1,86 +1,24 @@
-/** HUD elements used by the wash overlay (SVG jet/water + glints/shine). */
+/** HUD elements used by the DOM wash overlay (win glints + flash). */
 export interface WashFxElements {
-  jet: SVGElement;
-  water: SVGElement;
-  spray: SVGElement;
-  core: SVGElement;
-  flow: SVGElement;
   sparks: HTMLElement;
   shine: HTMLElement;
 }
 
-/** Screen-space jet endpoints in CSS pixels. */
-export interface JetFrame {
-  width: number;
-  height: number;
-  tipX: number;
-  tipY: number;
-  x: number;
-  y: number;
-  now: number;
-}
-
 export interface WashOverlayView {
-  /** Draw the jet/spray/flow to the target; hides when shorter than 7 px. */
-  setJet(frame: JetFrame): void;
-  /** Hide the jet (no target / not washing). */
-  hideJet(): void;
   /** Show shine and append the 8 glints at already-projected CSS positions. */
   celebrate(projected: ReadonlyArray<[number, number]>): void;
-  /** Hide jet, remove this view's glints, hide shine. */
+  /** Remove this view's glints and hide shine. */
   dispose(): void;
 }
 
 const GLINT_PATH =
   '<path fill="currentColor" d="M15 0Q17 12 30 15Q17 17 15 30Q12 17 0 15Q12 12 15 0Z"></path>';
 
-/** DOM/SVG overlay for the wash jet, spray, flow and win glints. Owns no 3D or game state. */
+/** DOM overlay for win glints/flash only; the jet/spray/flow is WebGL. */
 export function createWashOverlayView(elements: WashFxElements): WashOverlayView {
-  const { jet, water, spray, core, flow, sparks: sparkHost, shine } = elements;
+  const { sparks: sparkHost, shine } = elements;
   const glints: SVGElement[] = [];
   let disposed = false;
-
-  function hideJet(): void {
-    jet.setAttribute("hidden", "");
-  }
-
-  function setJet(frame: JetFrame): void {
-    if (disposed) {
-      return;
-    }
-    const { width, height, tipX, tipY, x, y, now } = frame;
-    const dx = x - tipX;
-    const dy = y - tipY;
-    const length = Math.hypot(dx, dy);
-    if (length <= 7) {
-      hideJet();
-      return;
-    }
-    const px = -dy / length;
-    const py = dx / length;
-    const spread = Math.min(17, 3.5 + length * 0.047);
-    const spreadMid = spread * 0.35;
-    const bend = Math.sin(now * 0.023) * 2.1;
-    const midX = tipX + dx * 0.54;
-    const midY = tipY + dy * 0.54;
-    const center = `M ${tipX} ${tipY} Q ${midX + px * bend} ${midY + py * bend} ${x} ${y}`;
-    jet.setAttribute("viewBox", `0 0 ${width} ${height}`);
-    for (const [attribute, value] of [
-      ["x1", tipX],
-      ["x2", x],
-      ["y1", tipY],
-      ["y2", y],
-    ] as const) {
-      water.setAttribute(attribute, String(value));
-    }
-    core.setAttribute("d", center);
-    flow.setAttribute("d", center);
-    spray.setAttribute(
-      "d",
-      `M ${tipX} ${tipY} Q ${midX + px * spreadMid} ${midY + py * spreadMid} ${x + px * spread} ${y + py * spread} L ${x - px * spread} ${y - py * spread} Q ${midX - px * spreadMid} ${midY - py * spreadMid} ${tipX} ${tipY} Z`,
-    );
-    jet.removeAttribute("hidden");
-  }
 
   function celebrate(projected: ReadonlyArray<[number, number]>): void {
     if (disposed) {
@@ -106,7 +44,6 @@ export function createWashOverlayView(elements: WashFxElements): WashOverlayView
       return;
     }
     disposed = true;
-    hideJet();
     for (const glint of glints) {
       glint.remove();
     }
@@ -114,5 +51,5 @@ export function createWashOverlayView(elements: WashFxElements): WashOverlayView
     shine.hidden = true;
   }
 
-  return { setJet, hideJet, celebrate, dispose };
+  return { celebrate, dispose };
 }

@@ -13,11 +13,6 @@ export interface Hud {
   readonly tracker: HTMLElement;
   readonly turn: HTMLButtonElement;
   readonly mute: HTMLButtonElement;
-  readonly jet: SVGElement;
-  readonly water: SVGElement;
-  readonly spray: SVGElement;
-  readonly core: SVGElement;
-  readonly flow: SVGElement;
   readonly sparks: HTMLElement;
   readonly shine: HTMLElement;
   onTurn(listener: () => void): () => void;
@@ -32,11 +27,6 @@ export function createHud(root: HTMLElement): Hud {
   const tracker = requireElement<HTMLElement>(root, "tracker");
   const turn = requireElement<HTMLButtonElement>(root, "turn");
   const mute = requireElement<HTMLButtonElement>(root, "mute");
-  const jet = requireElement<SVGElement>(root, "jet");
-  const water = requireElement<SVGElement>(root, "water");
-  const spray = requireElement<SVGElement>(root, "spray");
-  const core = requireElement<SVGElement>(root, "core");
-  const flow = requireElement<SVGElement>(root, "flow");
   const sparks = requireElement<HTMLElement>(root, "sparks");
   const shine = requireElement<HTMLElement>(root, "shine");
 
@@ -75,11 +65,6 @@ export function createHud(root: HTMLElement): Hud {
     tracker,
     turn,
     mute,
-    jet,
-    water,
-    spray,
-    core,
-    flow,
     sparks,
     shine,
     onTurn(listener) {

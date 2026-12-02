@@ -78,7 +78,14 @@ export class CameraDirector {
 
   /** Update camera aspect; preserves the current pose or restarts the active clip without jumps. */
   setViewport(width: number, height: number): void {
-    this.camera.aspect = width / Math.max(height, 1);
+    const aspect = width / Math.max(height, 1);
+    // Quality changes only alter the drawing-buffer ratio, not the CSS viewport. Avoid rebuilding
+    // the active clip/idle orbit for an identical aspect, which otherwise causes a visible one-frame
+    // camera shift.
+    if (Math.abs(this.camera.aspect - aspect) < 1e-4) {
+      return;
+    }
+    this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
     if (this.directControl) {
       return;

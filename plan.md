@@ -412,14 +412,17 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
 
 ### Implemented
 
-- **Wash mask** `512 -> 256` (`createSurfaceDirt({ size: 256 })`); readback target stays 144².
+- **Wash mask** `512 -> 256` (`createSurfaceDirt({ size: 256 })`); view readback target is 144² desktop / 96² touch.
 - **Quality profiles**:
   - touch: `1.2 -> 1 -> 0.85 -> 0.7` with `maxDpr 1.2`;
   - desktop unchanged: `1.65 -> 1.35 -> 1.15 -> 1`;
   - adaptation `warmup 400 ms`, `window 700 ms`, `poor 20 ms`, `stepUp 8 good windows`.
 - **Weak-tier extras**: antialias is off on touch contexts (MSAA is fixed at context creation; this is
-  the only path that reaches 0.7), and the loop caps to 30 fps on the lowest tier with accumulated
-  `dt` so animation speed stays correct.
+  the only path that reaches 0.7). The earlier 30 fps cap was removed after profiling showed it *lowered*
+  FPS; resolution is the only weak-tier knob. `CameraDirector.setViewport` now no-ops on an unchanged
+  aspect, so quality changes cannot rebuild the active/idle clip and nudge the angle for a frame.
+- **Jet in WebGL**: jet/spray/flow are screen-space ribbons with a tiny shader (no per-frame SVG
+  `setAttribute`, no `getBoundingClientRect`); the DOM keeps only glints/shine.
 - **Async readback**: `readRenderTargetPixelsAsync` for the 330 ms wash measure with a sync fallback
   for older WebGL2; touch uses a **96²** view target (desktop 144²) so the async
   `getBufferSubData` stall is ~2.25× smaller.
@@ -446,7 +449,7 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
   quality resizes only when the effective pixel ratio changes. A screencast probe (197 frames during
   wash + a manual viewport resize) found no dark frame (min average luminance 98/255).
 - **HUD reflow pass**: HUD root is a `<div id="ui">` (not `<main>`); the only `<main>` is the end-card,
-  created/appended when the finale ends. The meter batches its 52 SVG dash writes to ~30 Hz, updates
+  created/appended when the finale ends. The meter batches its animated SVG writes to ~30 Hz, updates
   the number only when the integer changes, and `.tracker`/`.ad-tune`/`.end-card` use
   `contain: layout style`. Picking no longer calls `getBoundingClientRect`.
 - **Touch lighting**: on touch the scene keeps one directional key + hemisphere + env map; the cyan
@@ -463,10 +466,11 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
 
 - Perf probe (SwiftShader, 390×844, 400 synthetic pointer moves): input dispatch **~2.5–3.2 ms**,
   **no gameplay long tasks**, max boot long task **165 ms** (was a 507–883 ms wash/readback task).
-- `npm run test:e2e`: full flow **~1.1–1.3 min** (previously ~2.1 min).
+- `npm run test:e2e`: full flow green (~1.0–1.7 min depending on SwiftShader load).
 - Screenshot after baked garage lighting + 64 px env: car and garage readable; the merged
   standard materials keep vertex colors without black gate/walls.
 - Dev runtime `__ad.state()` reports `envMap: [64, 64]` (direct cube target, no PMREM expansion).
+- Jet/spray/flow screenshot: WebGL ribbons visible, no DOM `.jet`; meter still DOM but writes batched.
 - Final artifacts: Meta 1,797,355 B; Google ZIP 944,861 B; TikTok ZIP 944,984 B.
 - Portrait screenshot after the camera clamp shows the car and garage; the roof/lamps no longer cover
   the view.
@@ -789,6 +793,10 @@ npm run check               # lint + typecheck + unit + build + audit
   `<main>` and is appended when the finale ends. Meter SVG writes batched to ~30 Hz, integer-only
   label updates, layout/style containment on HUD panels. Final Meta 1,797,562 B; Google ZIP 944,947 B;
   TikTok ZIP 945,070 B.
+- 2026-12-02: T9.0 HUD/WebGL pass: jet/spray/flow moved to WebGL screen-space ribbons; `.jet` DOM
+  removed; end-card remains the only `<main>`. Removed the weak-tier 30 fps cap (it lowered measured
+  FPS) and made `CameraDirector.setViewport` ignore unchanged aspect (no quality-change camera nudge).
+  Meter DOM writes batched to ~30 Hz. Final Meta 1,798,163 B; Google ZIP 945,194 B; TikTok ZIP 945,308 B.
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.

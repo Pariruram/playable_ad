@@ -97,6 +97,21 @@ describe("CameraDirector", () => {
     director.dispose();
   });
 
+  it("ignores repeated setViewport calls with the same aspect", () => {
+    const director = new CameraDirector();
+    director.setViewport(390, 844);
+    director.play("turn");
+    director.update(0.2, 200);
+    const position = director.camera.position.clone();
+    const quaternion = director.camera.quaternion.clone();
+
+    director.setViewport(390, 844);
+
+    expect(director.camera.position.equals(position)).toBe(true);
+    expect(director.camera.quaternion.equals(quaternion)).toBe(true);
+    director.dispose();
+  });
+
   it("dispose is safe to call twice", () => {
     const director = new CameraDirector();
     director.dispose();

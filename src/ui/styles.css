@@ -151,26 +151,6 @@ canvas {
   opacity: 0.8;
 }
 
-.jet {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  pointer-events: none;
-}
-
-.jet .moving {
-  stroke-dasharray: 10 18;
-  animation: flow 0.16s linear infinite;
-}
-
-@keyframes flow {
-  to {
-    stroke-dashoffset: -28;
-  }
-}
-
 .glint {
   position: absolute;
   width: var(--s);
@@ -259,7 +239,6 @@ canvas {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .jet .moving,
   .turn,
   .turn::before {
     animation: none;

@@ -43,16 +43,17 @@ describe("wash atlas PNG <-> lossless WebP", () => {
     const png = await rawRgba(resolve(MODELS, "coupe-atlas.png"));
     const webp = await rawRgba(resolve(MODELS, "coupe-atlas.webp"));
     for (const img of [png, webp]) {
+      const violations: string[] = [];
       for (let i = 0; i + 3 < img.data.length; i += 4) {
         const a = img.data[i + 3];
-        if (a === 255) {
-          // claimed texel: B channel unused; alpha opaque. (packed16 lives in R/G)
-        } else {
-          expect(a).toBe(0);
-          expect(img.data[i]).toBe(0);
-          expect(img.data[i + 1]).toBe(0);
+        if (a !== 255 && (a !== 0 || img.data[i] !== 0 || img.data[i + 1] !== 0)) {
+          violations.push(`${i / 4}:a=${a},r=${img.data[i]},g=${img.data[i + 1]}`);
+          if (violations.length >= 10) {
+            break;
+          }
         }
       }
+      expect(violations).toEqual([]);
     }
   });
 });

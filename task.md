@@ -18,8 +18,10 @@ Rule: **one task item = one commit**.
   - Wash mask `512 -> 256`.
   - Touch quality ladder `1.2/1/0.85/0.7`, max DPR `1.2`; desktop ladder unchanged.
   - Quality timing `warmup 400 ms`, `window 700 ms`, `poor 20 ms`, `stepUp 8`.
-  - Disable antialias on touch contexts (weak path reaches 0.7); cap lowest tier to 30 fps with
-    accumulated `dt`.
+  - Disable antialias on touch contexts (weak path reaches 0.7); the weak-tier 30 fps cap was removed
+    after profiling showed it lowered measured FPS.
+  - Jet/spray/flow moved to WebGL; the `.jet` DOM was removed.
+  - `CameraDirector` ignores unchanged aspect so quality changes do not nudge the camera.
   - Async wash readback with sync fallback; 330 ms cadence unchanged.
   - Batched stroke raycasts (24/frame, queue cap 96, endpoint preserved).
   - Remove per-frame allocations: event payloads only when listened, reusable flow tick, reusable
@@ -36,7 +38,7 @@ Rule: **one task item = one commit**.
 
 ```text
 check:all        PASS  16 files / 97 tests, lint, build:all, audit 4/4
-build            Meta 1,797,562 B; Google/TikTok ZIPs ~944,947/945,070 B
+build            Meta 1,798,163 B; Google/TikTok ZIPs ~945,194/945,308 B
 test:e2e         PASS  1 test, ~1.2 min (was ~2.1 min)
 perf probe       input dispatch 2.5–3.2 ms for 400 moves; no gameplay long tasks;
                  max boot long task 165 ms (was 507–883 ms)
@@ -58,5 +60,7 @@ portrait shot    car + garage visible; roof/lamps no longer cover the view
 - `rayHit` uses viewport dimensions directly; no per-point `getBoundingClientRect` layout.
 - HUD root is a `<div>`; `<main>` exists only for the finale end-card/CTA. Meter SVG writes are
   batched to ~30 Hz; HUD panels use `contain: layout style`.
+- Jet/spray/flow are WebGL ribbons; `CameraDirector.setViewport` is a no-op for unchanged aspect.
+- Lowest tier no longer caps FPS at 30; the resolution ladder is the only weak-tier knob.
 - Touch wash scoring uses a 96² view target (desktop 144²); async readback copy is 2.25× smaller.
 - Baked lighting/AO, tune-part prebuild and render-on-demand remain optional follow-ups.

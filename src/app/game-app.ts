@@ -179,15 +179,9 @@ export async function createGameApp(
     readyResolve = resolve;
   });
   let firstFrame = true;
-  let frameDebt = 0;
 
   function frame(dt: number, time: number): void {
-    frameDebt += dt;
-    if (viewport.lowest && frameDebt < 1 / 30) {
-      return;
-    }
-    const step = frameDebt;
-    frameDebt = 0;
+    const step = dt;
     viewport.applyPending();
     director.update(step, time);
     const tick = flow.update(time, reduced.matches);

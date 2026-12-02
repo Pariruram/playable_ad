@@ -13,8 +13,6 @@ export interface Viewport {
   /** Feed a frame duration; may step the adaptive level and resize. */
   sample(dt: number): void;
   readonly pixelRatio: number;
-  /** True on the weakest tier: callers cap the frame rate to 30 fps. */
-  readonly lowest: boolean;
   dispose(): void;
 }
 
@@ -92,9 +90,6 @@ export function createViewport({
     },
     get pixelRatio() {
       return renderer.getPixelRatio();
-    },
-    get lowest() {
-      return pixelLevel === profile.pixelRatios.length - 1;
     },
     dispose() {
       globalThis.removeEventListener("resize", onResize);

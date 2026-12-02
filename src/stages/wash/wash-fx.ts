@@ -5,6 +5,8 @@ import type { WasherState } from "./washer-view";
 import { createWashOverlayView } from "./wash-overlay-view";
 import type { WashFxElements } from "./wash-overlay-view";
 import { createWashParticles, projectToCss } from "./wash-particles";
+import { createWashJet } from "./wash-jet";
+import type { JetFrame } from "./wash-jet";
 
 export type { WashFxElements } from "./wash-overlay-view";
 
@@ -54,6 +56,8 @@ export function createWashFx(
   const washer = createWasher(scene.environment, clearcoat);
   const overlay = createWashOverlayView(elements);
   const particles = createWashParticles(scene);
+  const jet = createWashJet();
+  let jetFrame: JetFrame | null = null;
 
   const projection = new Vector3();
   const glintPoint = new Vector3();
@@ -125,9 +129,9 @@ export function createWashFx(
       washer.drip(now, idle);
 
       if (active) {
-        overlay.setJet({ width, height, tipX, tipY, x: aim[0], y: aim[1], now });
+        jetFrame = { width, height, tipX, tipY, x: aim[0], y: aim[1], now };
       } else {
-        overlay.hideJet();
+        jetFrame = null;
       }
 
       if (impact && active) {
@@ -143,7 +147,7 @@ export function createWashFx(
       }
     } else {
       washer.hide();
-      overlay.hideJet();
+      jetFrame = null;
       visible = false;
       shown = 0;
     }
@@ -166,7 +170,10 @@ export function createWashFx(
   return {
     frame,
     celebration,
-    render: (renderer) => washer.render(renderer),
+    render: (renderer) => {
+      washer.render(renderer);
+      jet.draw(renderer, jetFrame);
+    },
     warmup: (renderer) => washer.warmup(renderer),
     state: () => ({ ...washer.state(), visible }),
     dispose() {
@@ -176,6 +183,7 @@ export function createWashFx(
       disposed = true;
       particles.dispose();
       overlay.dispose();
+      jet.dispose();
       washer.dispose();
     },
   };
