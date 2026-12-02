@@ -25,7 +25,7 @@ MRAID builds stay skipped.
   - Acceptance: `npm run test` green; new tests fail if a transition/guard is removed.
   - Commit: `test(core): cover fsm progress and content`
 
-- [ ] **T6.2 — Playwright E2E for the production Meta HTML**
+- [x] **T6.2 — Playwright E2E for the production Meta HTML**
   - Add `@playwright/test` as a devDependency (use the installed `chromium-1248` browser; no extra
     browser download if possible).
   - Add `playwright.config.ts` (headless, `--use-gl=swiftshader`, one worker, file:// or static server)
