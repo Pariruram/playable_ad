@@ -446,12 +446,20 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
 - **Touch lighting**: on touch the scene keeps one directional key + hemisphere + env map; the cyan
   rim and the four garage PointLights are skipped (emissive fixtures/glow pools remain). Desktop
   lighting is unchanged.
+- **Baked garage light/AO**: the four work lamps and cyan rim are baked into per-vertex colors on the
+  merged garage meshes (plus height/normal AO); runtime garage PointLights and the rim light are
+  removed on every profile. Gate/front keep their original materials.
+- **Small env map**: PMREM now comes from a 64 px cube capture of `RoomEnvironment` instead of a
+  full-resolution `fromScene` cubeUV; environment intensity stays 0.78.
 
 ### Evidence
 
 - Perf probe (SwiftShader, 390×844, 400 synthetic pointer moves): input dispatch **~2.5–3.2 ms**,
   **no gameplay long tasks**, max boot long task **165 ms** (was a 507–883 ms wash/readback task).
 - `npm run test:e2e`: full flow **~1.1–1.3 min** (previously ~2.1 min).
+- Screenshot after baked garage lighting + 64 px env: car and garage readable; the merged
+  standard materials keep vertex colors without black gate/walls.
+- Final artifacts: Meta 1,797,355 B; Google ZIP 944,861 B; TikTok ZIP 944,984 B.
 - Portrait screenshot after the camera clamp shows the car and garage; the roof/lamps no longer cover
   the view.
 - `npm run check:all`: 16 files / 97 tests, lint, build:all, audit 4/4.
@@ -756,6 +764,10 @@ npm run check               # lint + typecheck + unit + build + audit
 - 2026-12-02: T9.0 follow-up 2: touch lighting drops the cyan rim and all four garage PointLights
   (key + hemisphere + env remain; emissive fixtures/glows stay). Touch screenshot keeps the car and
   garage readable. Final Meta 1,796,513 B; Google ZIP 944,541 B; TikTok ZIP 944,664 B.
+- 2026-12-02: T9.0 baked-light pass: garage work lamps + cyan rim baked into merged vertex colors
+  with height/normal AO; runtime garage PointLights and rim removed (key + hemisphere + env remain);
+  env map now a 64 px cube capture of RoomEnvironment. Visual screenshot checked; checks/E2E green.
+  Final Meta 1,797,355 B; Google ZIP 944,861 B; TikTok ZIP 944,984 B.
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.

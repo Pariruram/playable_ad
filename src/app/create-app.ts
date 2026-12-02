@@ -1,11 +1,20 @@
-import { Color, DirectionalLight, HemisphereLight, PMREMGenerator, Scene } from "three";
+import {
+  Color,
+  CubeCamera,
+  DirectionalLight,
+  HalfFloatType,
+  HemisphereLight,
+  LinearMipmapLinearFilter,
+  PMREMGenerator,
+  Scene,
+  WebGLCubeRenderTarget,
+} from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { AD } from "../config";
 import { createAdBridge } from "../ad/bridge";
 import { createAudio } from "../audio/audio";
 import { CameraDirector } from "../camera/director";
 import { createFlow } from "../core/fsm";
-import { isTouchDevice } from "../core/device";
 import { createRenderer } from "../core/renderer";
 import { createHero } from "../entities/car";
 import { makeGarage } from "../entities/garage";
@@ -29,7 +38,16 @@ export async function createApp(): Promise<App> {
 
   const pmrem = new PMREMGenerator(renderer);
   const room = new RoomEnvironment();
-  const environment = pmrem.fromScene(room, 0.04);
+  // Bake the studio environment at 64 px; the old fromScene path produced a much larger cubeUV.
+  const cubeTarget = new WebGLCubeRenderTarget(64, {
+    type: HalfFloatType,
+    generateMipmaps: true,
+    minFilter: LinearMipmapLinearFilter,
+  });
+  const cubeCamera = new CubeCamera(0.1, 100, cubeTarget);
+  cubeCamera.update(renderer, room);
+  const environment = pmrem.fromCubemap(cubeTarget.texture);
+  cubeTarget.dispose();
   room.dispose();
   pmrem.dispose();
   scene.environment = environment.texture;
@@ -40,14 +58,10 @@ export async function createApp(): Promise<App> {
   key.position.set(-3, 7, -6);
   const rim = new DirectionalLight("#5edcff", 2.6);
   rim.position.set(4, 2, 4);
-  const touch = isTouchDevice();
   scene.add(hemi, key);
-  if (!touch) {
-    scene.add(rim);
-  }
 
   const director = new CameraDirector();
-  const garage = makeGarage(scene, { lights: !touch });
+  const garage = makeGarage(scene);
   const hero = await createHero(scene);
   const audio = createAudio();
   // Adapter selected at compile time via `__AD_NETWORK__`; CTA URL stays a runtime input.

@@ -36,7 +36,7 @@ Rule: **one task item = one commit**.
 
 ```text
 check:all        PASS  16 files / 97 tests, lint, build:all, audit 4/4
-build            Meta 1,796,513 B; Google/TikTok ZIPs ~944,541/944,664 B
+build            Meta 1,797,355 B; Google/TikTok ZIPs ~944,861/944,984 B
 test:e2e         PASS  1 test, ~1.2 min (was ~2.1 min)
 perf probe       input dispatch 2.5–3.2 ms for 400 moves; no gameplay long tasks;
                  max boot long task 165 ms (was 507–883 ms)
@@ -51,5 +51,7 @@ portrait shot    car + garage visible; roof/lamps no longer cover the view
 - Picking uses a coarse convex hull; exact triangle hits are unnecessary for dirt coverage.
 - CSS jet/shine use plain transparency and glints have no drop-shadow; less compositing.
 - Touch lighting uses key + hemisphere + env; rim and garage PointLights are skipped.
+- Garage work lamps + cyan rim are baked into merged vertex colors with height/normal AO; the
+  runtime garage PointLights/rim are gone on all profiles. Env map is a 64 px cube capture.
 - Window/quality resizes are applied before the draw; screencast probe found no dark frame.
 - Baked lighting/AO, tune-part prebuild and render-on-demand remain optional follow-ups.

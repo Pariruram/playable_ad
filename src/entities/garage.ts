@@ -1,13 +1,16 @@
 import {
   AdditiveBlending,
   CanvasTexture,
+  Color,
   CylinderGeometry,
+  Float32BufferAttribute,
   MathUtils,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   PlaneGeometry,
-  PointLight,
   TorusGeometry,
+  Vector3,
 } from "three";
 import type { BufferGeometry, Group, Material, Scene } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -20,12 +23,7 @@ export interface Garage {
   open(t: number): void;
 }
 
-export interface GarageOptions {
-  /** Add the four dynamic tool/work PointLights (disable on the touch quality profile). */
-  lights?: boolean;
-}
-
-export function makeGarage(scene: Scene, options: GarageOptions = {}): Garage {
+export function makeGarage(scene: Scene): Garage {
   const set = group(scene);
   const fixed = group(set);
   const gate = group(set, 0, 0, -13.2);
@@ -287,19 +285,55 @@ export function makeGarage(scene: Scene, options: GarageOptions = {}): Garage {
   shadow.position.y = 0.017;
   set.add(shadow);
 
-  const environment: Array<[number, number, number, string, number]> = [
-    [-5.2, 2.64, 4.5, "#ff9a57", 31],
-    [5, 2.4, -4.4, "#ff9350", 28],
-    [4.7, 4.2, 5, "#2bcaff", 64],
-    [-4.75, 4.1, -4.8, "#46dcff", 55],
+  const lamps = [
+    { x: -5.2, y: 2.64, z: 4.5, color: new Color("#ff9a57"), intensity: 31 },
+    { x: 5, y: 2.4, z: -4.4, color: new Color("#ff9350"), intensity: 28 },
+    { x: 4.7, y: 4.2, z: 5, color: new Color("#2bcaff"), intensity: 64 },
+    { x: -4.75, y: 4.1, z: -4.8, color: new Color("#46dcff"), intensity: 55 },
   ];
-  for (const [x, y, z, color, intensity] of environment) {
-    if (options.lights === false) {
-      break;
+  const rimColor = new Color("#5edcff");
+  const rimDirection = new Vector3(-4, -2, -4).normalize();
+
+  /** Bake the four work lamps + cyan rim into vertex colors; keep only the key/hemi at runtime. */
+  function bakeVertexLight(geometry: BufferGeometry): void {
+    const position = geometry.getAttribute("position");
+    const normal = geometry.getAttribute("normal");
+    const colors = new Float32Array(position.count * 3);
+    const point = new Vector3();
+    const n = new Vector3();
+    for (let index = 0; index < position.count; index++) {
+      point.fromBufferAttribute(position, index);
+      const y = MathUtils.clamp(point.y / 2.4, 0, 1);
+      let ao = 0.58 + 0.42 * y;
+      if (normal) {
+        n.fromBufferAttribute(normal, index);
+        if (n.y < -0.15) {
+          ao *= 0.72;
+        }
+      }
+      let red = 0;
+      let green = 0;
+      let blue = 0;
+      for (const lamp of lamps) {
+        const dx = point.x - lamp.x;
+        const dy = point.y - lamp.y;
+        const dz = point.z - lamp.z;
+        const falloff = lamp.intensity / (90 + 4 * (dx * dx + dy * dy + dz * dz));
+        red += lamp.color.r * falloff;
+        green += lamp.color.g * falloff;
+        blue += lamp.color.b * falloff;
+      }
+      if (normal) {
+        const rim = Math.max(0, n.dot(rimDirection)) * 0.3;
+        red += rimColor.r * rim;
+        green += rimColor.g * rim;
+        blue += rimColor.b * rim;
+      }
+      colors[index * 3] = Math.min(2.2, ao * (0.62 + red));
+      colors[index * 3 + 1] = Math.min(2.2, ao * (0.62 + green));
+      colors[index * 3 + 2] = Math.min(2.2, ao * (0.62 + blue));
     }
-    const light = new PointLight(color, intensity, 11, 2);
-    light.position.set(x, y, z);
-    set.add(light);
+    geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
   }
 
   // Merge static meshes by material to keep short draw lists; preserve the animated gate.
@@ -316,6 +350,9 @@ export function makeGarage(scene: Scene, options: GarageOptions = {}): Garage {
       ? object.geometry.toNonIndexed()
       : object.geometry.clone();
     geometry.applyMatrix4(object.matrixWorld);
+    if (object.material instanceof MeshStandardMaterial) {
+      bakeVertexLight(geometry);
+    }
     const list = bags.get(object.material) ?? [];
     list.push(geometry);
     bags.set(object.material, list);
@@ -324,7 +361,11 @@ export function makeGarage(scene: Scene, options: GarageOptions = {}): Garage {
   for (const [mat, list] of bags) {
     const merged = mergeGeometries(list, false);
     if (merged) {
-      const mergedMesh = mesh(set, merged, mat);
+      const bakedMaterial = mat instanceof MeshStandardMaterial ? mat.clone() : mat;
+      if (bakedMaterial instanceof MeshStandardMaterial) {
+        bakedMaterial.vertexColors = true;
+      }
+      const mergedMesh = mesh(set, merged, bakedMaterial);
       mergedMesh.matrixAutoUpdate = false;
       mergedMesh.updateMatrix();
     }
