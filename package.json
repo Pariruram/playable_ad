@@ -14,7 +14,9 @@
     "lint": "eslint .",
     "check:single-no-fetch": "node scripts/check-single-no-fetch.mjs",
     "format": "prettier --write \"src/**/*.{ts,css}\" \"tests/**/*.ts\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"src/**/*.{ts,css}\" \"tests/**/*.ts\" \"scripts/**/*.mjs\"",
     "check": "npm run typecheck && npm run test && npm run lint",
+    "check:all": "npm run typecheck && npm run test && npm run lint && npm run build:all && npm run audit:ad",
     "build:ad": "node scripts/build-ad.mjs",
     "build:all": "node scripts/build-ad.mjs --network=all",
     "audit:ad": "node scripts/audit-playable.mjs"

@@ -79,7 +79,8 @@ const SIZE = {
 
 // ------------------------------------------------------- network SDK allowlist
 const GOOGLE_EXITAPI_SRC = "https://tpc.googlesyndication.com/pagead/gadgets/html5/api/exitapi.js";
-const TIKTOK_SDK_SRC = "https://sf16-muse-va.ibytedtos.com/obj/union-fe-nc-i18n/playable/sdk/playable-sdk.js";
+const TIKTOK_SDK_SRC =
+  "https://sf16-muse-va.ibytedtos.com/obj/union-fe-nc-i18n/playable/sdk/playable-sdk.js";
 const SCRIPT_SRC_ALLOWLIST = new Set([GOOGLE_EXITAPI_SRC, TIKTOK_SDK_SRC]);
 const LINK_HREF_ALLOWLIST = new Set([GOOGLE_EXITAPI_SRC, TIKTOK_SDK_SRC]);
 
@@ -210,7 +211,17 @@ function isAllowedExternalUrl(u) {
   return false;
 }
 
-const ASSET_ATTRS = ["src", "xlink:href", "srcset", "poster", "data", "action", "formaction", "background", "href"];
+const ASSET_ATTRS = [
+  "src",
+  "xlink:href",
+  "srcset",
+  "poster",
+  "data",
+  "action",
+  "formaction",
+  "background",
+  "href",
+];
 
 /** Collect external asset URLs from tags + CSS. `<a href>` is navigation, not an asset. */
 function findExternalAssetUrls(scan) {
@@ -238,24 +249,38 @@ function findExternalAssetUrls(scan) {
   let m;
   while ((m = cssUrl.exec(scan))) {
     const u = m[2].trim();
-    if (isExternalUrl(u) && !isAllowedExternalUrl(u)) found.push({ attr: "css-url", tag: "style", url: u });
+    if (isExternalUrl(u) && !isAllowedExternalUrl(u))
+      found.push({ attr: "css-url", tag: "style", url: u });
   }
   const cssImport = /@import\s+(?:url\()?\s*(["']?)([^"')\s;]+)\1/gi;
   while ((m = cssImport.exec(scan))) {
     const u = m[2].trim();
-    if (isExternalUrl(u) && !isAllowedExternalUrl(u)) found.push({ attr: "css-import", tag: "style", url: u });
+    if (isExternalUrl(u) && !isAllowedExternalUrl(u))
+      found.push({ attr: "css-import", tag: "style", url: u });
   }
   // JS asset sinks. NOT a blanket `fetch` check (three.js keeps internal `fetch`
   // strings but makes no network requests in the embedded build); only flag
   // *external* URLs passed to request/asset sinks.
   const jsSinks = [
     { re: /\.\s*src\s*=\s*(["'`])((?:https?:\/\/|\/\/)[^"'`\s]+)\1/gi, attr: "js-src-assign" },
-    { re: /\bsetAttribute\s*\(\s*["']src["']\s*,\s*(["'])(https?:\/\/[^"')]+|\/\/[^"')]+)\1/gi, attr: "js-setAttribute-src" },
+    {
+      re: /\bsetAttribute\s*\(\s*["']src["']\s*,\s*(["'])(https?:\/\/[^"')]+|\/\/[^"')]+)\1/gi,
+      attr: "js-setAttribute-src",
+    },
     { re: /\bfetch\s*\(\s*(["'`])((?:https?:\/\/|\/\/)[^"'`\s]+)\1/gi, attr: "js-fetch" },
     { re: /\bsendBeacon\s*\(\s*(["'`])((?:https?:\/\/|\/\/)[^"'`\s]+)\1/gi, attr: "js-sendBeacon" },
-    { re: /\bnew\s+(?:WebSocket|EventSource)\s*\(\s*(["'`])((?:wss?:\/\/|https?:\/\/|\/\/)[^"'`\s]+)\1/gi, attr: "js-socket" },
-    { re: /\bXMLHttpRequest\b[\s\S]{0,200}?\.\s*open\s*\([^,]+,\s*(["'])(https?:\/\/[^"')]+|\/\/[^"')]+)\1/gi, attr: "js-xhr" },
-    { re: /\bimport\s*\(\s*(["'`])(https?:\/\/[^"'`\s]+|\/\/[^"'`\s]+)\1/gi, attr: "js-dynamic-import" },
+    {
+      re: /\bnew\s+(?:WebSocket|EventSource)\s*\(\s*(["'`])((?:wss?:\/\/|https?:\/\/|\/\/)[^"'`\s]+)\1/gi,
+      attr: "js-socket",
+    },
+    {
+      re: /\bXMLHttpRequest\b[\s\S]{0,200}?\.\s*open\s*\([^,]+,\s*(["'])(https?:\/\/[^"')]+|\/\/[^"')]+)\1/gi,
+      attr: "js-xhr",
+    },
+    {
+      re: /\bimport\s*\(\s*(["'`])(https?:\/\/[^"'`\s]+|\/\/[^"'`\s]+)\1/gi,
+      attr: "js-dynamic-import",
+    },
   ];
   for (const { re, attr: a } of jsSinks) {
     re.lastIndex = 0;
@@ -304,15 +329,37 @@ function findLinkHrefViolations(scan) {
 
 // --------------------------------------------------------------- SVG checks
 const SVG_ELEMENTS = [
-  "svg", "g", "defs", "symbol", "use", "image", "path", "circle", "ellipse",
-  "rect", "line", "polyline", "polygon", "text", "tspan", "textPath", "stop",
-  "marker", "clipPath", "mask", "pattern", "linearGradient", "radialGradient",
-  "filter", "title", "desc", "view", "switch", "foreignObject",
+  "svg",
+  "g",
+  "defs",
+  "symbol",
+  "use",
+  "image",
+  "path",
+  "circle",
+  "ellipse",
+  "rect",
+  "line",
+  "polyline",
+  "polygon",
+  "text",
+  "tspan",
+  "textPath",
+  "stop",
+  "marker",
+  "clipPath",
+  "mask",
+  "pattern",
+  "linearGradient",
+  "radialGradient",
+  "filter",
+  "title",
+  "desc",
+  "view",
+  "switch",
+  "foreignObject",
 ];
-const SELF_CLOSING_SVG_RE = new RegExp(
-  `<(${SVG_ELEMENTS.join("|")})\\b[^>]*\\/\\s*>`,
-  "gi",
-);
+const SELF_CLOSING_SVG_RE = new RegExp(`<(${SVG_ELEMENTS.join("|")})\\b[^>]*\\/\\s*>`, "gi");
 
 /** Google requires explicit end tags for inline SVG; no `<path …/>`. */
 function findSelfClosingSvg(scan) {
@@ -359,10 +406,18 @@ export function auditHtml(html, options = {}) {
   // ---------------------------------------------------------- structure
   checks.push(check("doctype", /^\s*<!doctype\s+html\s*>/i.test(html), "<!doctype html>"));
   checks.push(check("htmlTag", /<html[\s>]/i.test(scan), "<html>"));
-  checks.push(check("bodyTag", /<body[\s>]/i.test(scan) && /<\/body\s*>/i.test(scan), "<body>…</body>"));
-  checks.push(check("utf8", /<meta\b[^>]*\bcharset\s*=\s*["']?\s*utf-8/i.test(scan), "UTF-8 meta charset"));
   checks.push(
-    check("adOrientation", /<meta\b[^>]*\bname=["']ad\.orientation["'][^>]*>/i.test(scan), "<meta name=\"ad.orientation\">"),
+    check("bodyTag", /<body[\s>]/i.test(scan) && /<\/body\s*>/i.test(scan), "<body>…</body>"),
+  );
+  checks.push(
+    check("utf8", /<meta\b[^>]*\bcharset\s*=\s*["']?\s*utf-8/i.test(scan), "UTF-8 meta charset"),
+  );
+  checks.push(
+    check(
+      "adOrientation",
+      /<meta\b[^>]*\bname=["']ad\.orientation["'][^>]*>/i.test(scan),
+      '<meta name="ad.orientation">',
+    ),
   );
 
   // ---------------------------------------------------------- no source maps
@@ -371,11 +426,23 @@ export function auditHtml(html, options = {}) {
   // -------------------------------------------------- script src / link href
   const scriptViolations = findScriptSrcViolations(scan);
   checks.push(
-    check("scriptSrc", scriptViolations.length === 0, scriptViolations.length ? `disallowed <script src>: ${scriptViolations.join(", ")}` : "no <script src> except SDK allowlist"),
+    check(
+      "scriptSrc",
+      scriptViolations.length === 0,
+      scriptViolations.length
+        ? `disallowed <script src>: ${scriptViolations.join(", ")}`
+        : "no <script src> except SDK allowlist",
+    ),
   );
   const linkViolations = findLinkHrefViolations(scan);
   checks.push(
-    check("linkHref", linkViolations.length === 0, linkViolations.length ? `disallowed <link href>: ${linkViolations.join(", ")}` : "no external <link href>"),
+    check(
+      "linkHref",
+      linkViolations.length === 0,
+      linkViolations.length
+        ? `disallowed <link href>: ${linkViolations.join(", ")}`
+        : "no external <link href>",
+    ),
   );
 
   // ------------------------------------------------------ no external assets
@@ -384,18 +451,30 @@ export function auditHtml(html, options = {}) {
     check(
       "noExternalAssetUrls",
       externalAssets.length === 0,
-      externalAssets.length ? externalAssets.map((x) => `${x.attr}=${x.url}`).join("; ") : "no external asset URLs",
+      externalAssets.length
+        ? externalAssets.map((x) => `${x.attr}=${x.url}`).join("; ")
+        : "no external asset URLs",
     ),
   );
 
   // ---------------------------------------------------------- forbidden APIs
   const forbiddenHits = FORBIDDEN.filter((f) => f.re.test(scan)).map((f) => f.name);
-  checks.push(check("forbiddenApis", forbiddenHits.length === 0, forbiddenHits.length ? `found: ${forbiddenHits.join(", ")}` : "no localStorage/sessionStorage/cookie/indexedDB/eval/new Function"));
+  checks.push(
+    check(
+      "forbiddenApis",
+      forbiddenHits.length === 0,
+      forbiddenHits.length
+        ? `found: ${forbiddenHits.join(", ")}`
+        : "no localStorage/sessionStorage/cookie/indexedDB/eval/new Function",
+    ),
+  );
 
   // ------------------------------------------------------- network SDK rules
   if (family === "google") {
     const hasExitApi = scan.includes(GOOGLE_EXITAPI_SRC);
-    checks.push(check("networkSdk", hasExitApi, `Google exitapi.js in head (${GOOGLE_EXITAPI_SRC})`));
+    checks.push(
+      check("networkSdk", hasExitApi, `Google exitapi.js in head (${GOOGLE_EXITAPI_SRC})`),
+    );
   } else if (family === "tiktok") {
     const sdkIdx = scan.indexOf(TIKTOK_SDK_SRC);
     const appIdx = scan.indexOf('<script type="module">');
@@ -431,12 +510,19 @@ export function auditHtml(html, options = {}) {
     const callScan = scan;
     let ctaCallCount = 0;
     if (family === "meta") ctaCallCount = countMatches(callScan, /\bonCTAClick\s*\(/g);
-    else if (family === "google") ctaCallCount = countMatches(callScan, /\.\s*exit\s*\(/g) || countMatches(callScan, /\bExitApi\s*\.\s*exit\s*\(/g);
+    else if (family === "google")
+      ctaCallCount =
+        countMatches(callScan, /\.\s*exit\s*\(/g) ||
+        countMatches(callScan, /\bExitApi\s*\.\s*exit\s*\(/g);
     else if (family === "tiktok") {
       const direct = countMatches(callScan, /\bopenAppStore\s*\(/g); // window.openAppStore(...)
-      const reads = countMatches(callScan.replace(/\bopenAppStore\s+is\s+unavailable\b/gi, ""), /\bopenAppStore\b/g); // minified read + alias call
+      const reads = countMatches(
+        callScan.replace(/\bopenAppStore\s+is\s+unavailable\b/gi, ""),
+        /\bopenAppStore\b/g,
+      ); // minified read + alias call
       ctaCallCount = direct > 0 ? direct : reads;
-    } else if (family === "mraid") ctaCallCount = countMatches(callScan, /\bmraid\s*!?\s*\.\s*open\s*\(/g);
+    } else if (family === "mraid")
+      ctaCallCount = countMatches(callScan, /\bmraid\s*!?\s*\.\s*open\s*\(/g);
 
     const ctaOk = adapterPresent && callPresent && foreign.length === 0 && ctaCallCount === 1;
     checks.push(
@@ -444,7 +530,9 @@ export function auditHtml(html, options = {}) {
         "cta",
         ctaOk,
         `${spec.label}: adapter=${adapterPresent} call=${callPresent} ctaCallCount=${ctaCallCount}` +
-          (family === "meta" ? ` FbPlayableAdOccurrences=${countMatches(scan, /\bFbPlayableAd\b/g)}` : "") +
+          (family === "meta"
+            ? ` FbPlayableAdOccurrences=${countMatches(scan, /\bFbPlayableAd\b/g)}`
+            : "") +
           (foreign.length ? ` foreign=[${foreign.join(",")}]` : ""),
       ),
     );
@@ -459,7 +547,9 @@ export function auditHtml(html, options = {}) {
       check(
         "googleExplicitSvgClosing",
         selfClosing.length === 0,
-        selfClosing.length ? `self-closing SVG: ${selfClosing.slice(0, 5).join(" ")}` : "explicit SVG end tags",
+        selfClosing.length
+          ? `self-closing SVG: ${selfClosing.slice(0, 5).join(" ")}`
+          : "explicit SVG end tags",
       ),
     );
   }
@@ -494,18 +584,32 @@ async function auditZip(zipPath, network) {
     return { checks, bytes: zipBytes, fileCount: 0, innerHtml: null };
   }
   checks.push(check("zipReadable", true, `${entries.length} entries`));
-  checks.push(check("zipFileCount", entries.length <= SIZE.zipMaxFiles, `${entries.length} ≤ ${SIZE.zipMaxFiles}`));
+  checks.push(
+    check(
+      "zipFileCount",
+      entries.length <= SIZE.zipMaxFiles,
+      `${entries.length} ≤ ${SIZE.zipMaxFiles}`,
+    ),
+  );
 
   const names = entries.map((e) => e.name.replace(/\\/g, "/"));
   // no source maps inside ZIP
   const maps = names.filter((n) => /\.map$/i.test(n) || /sourceMappingURL/i.test(n));
-  checks.push(check("zipNoSourceMaps", maps.length === 0, maps.length ? `maps: ${maps.join(", ")}` : "no .map entries"));
+  checks.push(
+    check(
+      "zipNoSourceMaps",
+      maps.length === 0,
+      maps.length ? `maps: ${maps.join(", ")}` : "no .map entries",
+    ),
+  );
 
   const hasIndex = names.includes("index.html") || names.some((n) => n.endsWith("/index.html"));
   checks.push(check("zipIndexHtml", hasIndex, "index.html at ZIP root"));
 
   // inner index.html
-  const indexEntry = entries.find((e) => e.name.replace(/\\/g, "/") === "index.html") ?? entries.find((e) => e.name.endsWith("index.html"));
+  const indexEntry =
+    entries.find((e) => e.name.replace(/\\/g, "/") === "index.html") ??
+    entries.find((e) => e.name.endsWith("index.html"));
   let innerHtml = null;
   if (indexEntry) innerHtml = strFromU8(indexEntry.data);
 
@@ -518,7 +622,9 @@ async function auditZip(zipPath, network) {
       try {
         const cfg = JSON.parse(strFromU8(cfgEntry.data));
         cfgOk = Object.prototype.hasOwnProperty.call(cfg, "Playable_orientation");
-        cfgDetail = cfgOk ? `Playable_orientation=${JSON.stringify(cfg.Playable_orientation)}` : "config.json lacks Playable_orientation";
+        cfgDetail = cfgOk
+          ? `Playable_orientation=${JSON.stringify(cfg.Playable_orientation)}`
+          : "config.json lacks Playable_orientation";
       } catch (e) {
         cfgDetail = `config.json invalid JSON: ${e?.message ?? e}`;
       }
@@ -537,14 +643,19 @@ async function auditNetwork(distAd, network) {
   const info = await stat(indexPath);
   const htmlBytes = info.size;
 
-  const base = auditHtml(html, { network, source: path.relative(ROOT, indexPath), bytes: htmlBytes });
+  const base = auditHtml(html, {
+    network,
+    source: path.relative(ROOT, indexPath),
+    bytes: htmlBytes,
+  });
   const checks = [...base.checks];
   const bytes = { html: htmlBytes, zip: null };
   let zipFileCount = null;
 
   // sibling ZIP: dist/ad/<network>.zip
   const zipPath = path.join(distAd, `${network}.zip`);
-  const zipExpected = canonicalFamily(network) === "google" || canonicalFamily(network) === "tiktok";
+  const zipExpected =
+    canonicalFamily(network) === "google" || canonicalFamily(network) === "tiktok";
   if (existsSync(zipPath)) {
     const zip = await auditZip(zipPath, network);
     checks.push(...zip.checks.map((c) => ({ ...c, name: `zip:${c.name}` })));
@@ -592,10 +703,23 @@ function parseArgs(argv, env = process.env) {
     const eq = arg.indexOf("=");
     const flag = eq === -1 ? arg : arg.slice(0, eq);
     const inline = eq === -1 ? null : arg.slice(eq + 1);
-    if (flag === "--dist") { const r = readValue(i, inline); args.dist = r.value; i = r.next; }
-    else if (flag === "--out") { const r = readValue(i, inline); args.out = r.value; i = r.next; }
-    else if (flag === "--network") { const r = readValue(i, inline); args.network = r.value; i = r.next; }
-    else if (flag === "--fixture") { const r = readValue(i, inline); args.fixture = r.value; i = r.next; }
+    if (flag === "--dist") {
+      const r = readValue(i, inline);
+      args.dist = r.value;
+      i = r.next;
+    } else if (flag === "--out") {
+      const r = readValue(i, inline);
+      args.out = r.value;
+      i = r.next;
+    } else if (flag === "--network") {
+      const r = readValue(i, inline);
+      args.network = r.value;
+      i = r.next;
+    } else if (flag === "--fixture") {
+      const r = readValue(i, inline);
+      args.fixture = r.value;
+      i = r.next;
+    }
   }
   if (env.npm_config_dist && args.dist === DEFAULT_DIST_AD) args.dist = env.npm_config_dist;
   if (env.npm_config_out && !args.out) args.out = env.npm_config_out;
@@ -606,8 +730,11 @@ function parseArgs(argv, env = process.env) {
 
 function printChecks(net) {
   const line = (ok) => (ok ? "PASS" : "FAIL");
-  process.stdout.write(`\n[${net.network}] ${net.pass ? "PASS" : "FAIL"}  html=${net.bytesHtml ?? net.bytes?.html ?? "?"} B` +
-    (net.zipBytes != null ? `  zip=${net.zipBytes} B  zipFiles=${net.zipFileCount}` : "") + "\n");
+  process.stdout.write(
+    `\n[${net.network}] ${net.pass ? "PASS" : "FAIL"}  html=${net.bytesHtml ?? net.bytes?.html ?? "?"} B` +
+      (net.zipBytes != null ? `  zip=${net.zipBytes} B  zipFiles=${net.zipFileCount}` : "") +
+      "\n",
+  );
   for (const c of net.checks) {
     process.stdout.write(`  ${line(c.ok)} ${c.name}${c.detail ? ` — ${c.detail}` : ""}\n`);
   }
@@ -617,9 +744,23 @@ async function runFixture(args) {
   const fixturePath = path.resolve(args.fixture);
   const html = await readFile(fixturePath, "utf8");
   const network = args.network ?? inferNetworkFromPath(fixturePath) ?? "meta";
-  const result = auditHtml(html, { network, source: fixturePath, bytes: Buffer.byteLength(html, "utf8") });
-  printChecks({ ...result, network, bytesHtml: result.bytes, bytes: { html: result.bytes }, zipBytes: null, zipFileCount: null, pass: result.ok });
-  process.stdout.write(`\nfixture ${fixturePath} (network=${network}): ${result.ok ? "PASS" : "FAIL"}\n`);
+  const result = auditHtml(html, {
+    network,
+    source: fixturePath,
+    bytes: Buffer.byteLength(html, "utf8"),
+  });
+  printChecks({
+    ...result,
+    network,
+    bytesHtml: result.bytes,
+    bytes: { html: result.bytes },
+    zipBytes: null,
+    zipFileCount: null,
+    pass: result.ok,
+  });
+  process.stdout.write(
+    `\nfixture ${fixturePath} (network=${network}): ${result.ok ? "PASS" : "FAIL"}\n`,
+  );
   if (result.failures.length) {
     process.stdout.write("failures:\n" + result.failures.map((f) => `  - ${f}`).join("\n") + "\n");
   }
@@ -699,12 +840,16 @@ async function main() {
   process.stdout.write(`networks: ${report.summary.passed}/${report.summary.total} passed\n`);
   process.stdout.write(`report: ${outPath}\n`);
   for (const r of results) {
-    process.stdout.write(`  ${r.network.padEnd(10)} ${r.pass ? "PASS" : "FAIL"} html=${r.bytesHtml} B${r.zipBytes != null ? ` zip=${r.zipBytes} B files=${r.zipFileCount}` : ""}\n`);
+    process.stdout.write(
+      `  ${r.network.padEnd(10)} ${r.pass ? "PASS" : "FAIL"} html=${r.bytesHtml} B${r.zipBytes != null ? ` zip=${r.zipBytes} B files=${r.zipFileCount}` : ""}\n`,
+    );
     for (const f of r.failures) process.stdout.write(`      - ${f}\n`);
   }
 
   if (networks.length === 0) {
-    process.stdout.write(`\n[audit-playable] FAILED: no dist/ad/<network>/index.html found under ${distAd}\n`);
+    process.stdout.write(
+      `\n[audit-playable] FAILED: no dist/ad/<network>/index.html found under ${distAd}\n`,
+    );
     process.exitCode = 1;
     return;
   }

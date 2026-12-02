@@ -32,7 +32,9 @@ export function partArt(stage: number, variant: number): string {
       { length: spokes },
       (_, index) =>
         `<path d="${shape}" transform="rotate(${(index * 360) / spokes} 64 58)" fill="${fill("chrome")}" stroke="#192334" stroke-width=".82"></path>`,
-    ).join("")}<circle cx="64" cy="58" r="11" fill="${fill("chrome")}" stroke="#33404e" stroke-width="1.5"></circle><circle cx="64" cy="58" r="5.1" fill="${fill("deep")}" stroke="#e3f3fc" stroke-width=".9"></circle>${[0, 1, 2, 3, 4].map((index) => `<circle cx="64" cy="50.3" r="1.1" transform="rotate(${index * 72} 64 58)" fill="#f9fbff"></circle>`).join("")}<path d="M35 36a36 36 0 0 1 50-7" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.7" stroke-linecap="round"></path>`;
+    ).join(
+      "",
+    )}<circle cx="64" cy="58" r="11" fill="${fill("chrome")}" stroke="#33404e" stroke-width="1.5"></circle><circle cx="64" cy="58" r="5.1" fill="${fill("deep")}" stroke="#e3f3fc" stroke-width=".9"></circle>${[0, 1, 2, 3, 4].map((index) => `<circle cx="64" cy="50.3" r="1.1" transform="rotate(${index * 72} 64 58)" fill="#f9fbff"></circle>`).join("")}<path d="M35 36a36 36 0 0 1 50-7" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.7" stroke-linecap="round"></path>`;
   } else {
     const single = variant === 0;
     art = `${single ? "" : `<path d="M35 59h12l-2 24 7 6H33l-2-4 7-13Zm58 0H81l2 24-7 6h19l2-4-7-13Z" fill="${fill("wing")}" stroke="#090f19" stroke-width="2.4"></path>`}${variant === 2 ? `<path d="M23 69l81-1 4 8q-45-3-87 0Z" fill="${fill("wing")}" stroke="#101725" stroke-width="2"></path>` : ""}<path d="${single ? "M12 62l14-16q40 11 76 0l14 16-8 11q-44-3-88 0Z" : "M12 55l8-14 6 6q35-6 76 0l6-6 8 14-1 9-14-7q-37-4-74 0l-14 7Z"}" fill="${fill("wing")}" stroke="#101723" stroke-width="2.7"></path><path d="${single ? "M23 56q42 7 83 0" : "M18 52l5-7 5 5q38-5 71 0l6-5 5 7"}" stroke="#d2dbe6" stroke-width="2" stroke-opacity=".75" fill="none" stroke-linecap="round"></path><path d="M28 59q38-4 72 0" fill="none" stroke="#0f1924" stroke-width="2"></path>`;

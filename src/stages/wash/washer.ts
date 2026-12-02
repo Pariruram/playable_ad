@@ -35,7 +35,15 @@ export interface WasherState {
 }
 
 export interface Washer {
-  place(w: number, h: number, x: number, y: number, angle: number, scale: number, pitch: number): [number, number];
+  place(
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    angle: number,
+    scale: number,
+    pitch: number,
+  ): [number, number];
   hide(): void;
   render(renderer: WebGLRenderer): void;
   drip(now: number, on: boolean): void;
@@ -67,7 +75,13 @@ export function createWasher(environment: Texture | null): Washer {
   gun.rotation.y = -0.53;
 
   const mat = (color: string, roughness: number, metalness = 0) =>
-    new MeshPhysicalMaterial({ color, roughness, metalness, clearcoat: 0.23, clearcoatRoughness: 0.35 });
+    new MeshPhysicalMaterial({
+      color,
+      roughness,
+      metalness,
+      clearcoat: 0.23,
+      clearcoatRoughness: 0.35,
+    });
   const plastic = mat("#142136", 0.45);
   const edge = mat("#40566c", 0.34, 0.16);
   const black = mat("#080e19", 0.72);
@@ -85,13 +99,36 @@ export function createWasher(environment: Texture | null): Washer {
     gun.add(object);
     return object;
   }
-  function round(material: Material, w: number, h: number, d: number, x: number, y: number, z: number, radius: number): Mesh {
+  function round(
+    material: Material,
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    radius: number,
+  ): Mesh {
     return mesh(new RoundedBoxGeometry(w, h, d, 3, radius), material, x, y, z);
   }
-  function cyl(material: Material, r1: number, r2: number, h: number, x: number, y: number, z: number): Mesh {
+  function cyl(
+    material: Material,
+    r1: number,
+    r2: number,
+    h: number,
+    x: number,
+    y: number,
+    z: number,
+  ): Mesh {
     return mesh(new CylinderGeometry(r1, r2, h, 18, 1), material, x, y, z);
   }
-  function shape(points: number[][], material: Material, depth: number, z: number, bevel = 2): Mesh {
+  function shape(
+    points: number[][],
+    material: Material,
+    depth: number,
+    z: number,
+    bevel = 2,
+  ): Mesh {
     const outline = new Shape();
     outline.moveTo(...(points[0] as [number, number]));
     for (const point of points.slice(1)) {
@@ -184,7 +221,9 @@ export function createWasher(environment: Texture | null): Washer {
   }
 
   function tube(points: number[][], radius: number, material: Material): void {
-    const path = new CatmullRomCurve3(points.map((point) => new Vector3(...(point as [number, number, number]))));
+    const path = new CatmullRomCurve3(
+      points.map((point) => new Vector3(...(point as [number, number, number]))),
+    );
     mesh(new TubeGeometry(path, 14, radius, 7, false), material);
   }
   tube(
@@ -229,7 +268,16 @@ export function createWasher(environment: Texture | null): Washer {
   cuff.rotation.z = 0.48;
   round(pad, 21.5, 2.7, 20, 27, -40, 3, 1.2).rotation.z = 0.48;
   for (let index = 0; index < 4; index++) {
-    const joint = round(finger, 12 - index * 0.65, 5.4, 7.2, 6 + index * 0.62, -6 - index * 5.5, 7.1, 2.55);
+    const joint = round(
+      finger,
+      12 - index * 0.65,
+      5.4,
+      7.2,
+      6 + index * 0.62,
+      -6 - index * 5.5,
+      7.1,
+      2.55,
+    );
     joint.rotation.z = 0.39;
     round(pad, 4.6, 1.25, 1, 5 + index * 0.7, -5.4 - index * 5.5, 10.55, 0.48).rotation.z = 0.39;
   }
@@ -273,7 +321,9 @@ export function createWasher(environment: Texture | null): Washer {
       }
       // Bake each piece's local transform into a copy; children are direct children of `gun`.
       object.updateMatrix();
-      const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone();
+      const geometry = object.geometry.index
+        ? object.geometry.toNonIndexed()
+        : object.geometry.clone();
       geometry.applyMatrix4(object.matrix);
       const key = `${material.uuid}|${attributeSignature(geometry)}`;
       const bag = bags.get(key);
@@ -297,7 +347,9 @@ export function createWasher(environment: Texture | null): Washer {
             source.dispose();
           }
         }
-        throw new Error("washer: mergeGeometries failed (mismatched attributes); refusing to drop pieces");
+        throw new Error(
+          "washer: mergeGeometries failed (mismatched attributes); refusing to drop pieces",
+        );
       }
       merged.push({ mesh: new Mesh(geometry, material), sources: list });
     }
@@ -326,7 +378,15 @@ export function createWasher(environment: Texture | null): Washer {
       .join(",");
   }
 
-  function place(w: number, h: number, x: number, y: number, angle: number, scale: number, pitch: number): [number, number] {
+  function place(
+    w: number,
+    h: number,
+    x: number,
+    y: number,
+    angle: number,
+    scale: number,
+    pitch: number,
+  ): [number, number] {
     if (w !== width || h !== height) {
       width = w;
       height = h;

@@ -105,12 +105,29 @@ export function makeGarage(scene: Scene): Garage {
     box(cabinetGroup, red, 1.85, 1.02, 0.65, 0, 0.62, 0, 0.05);
     box(cabinetGroup, black, 1.93, 0.105, 0.76, 0, 1.16, 0, 0.035);
     for (let index = 0; index < 5; index++) {
-      box(cabinetGroup, index % 2 ? red : edge, 1.63, 0.132, 0.035, 0, 0.3 + 0.168 * index, 0.337, 0.023);
+      box(
+        cabinetGroup,
+        index % 2 ? red : edge,
+        1.63,
+        0.132,
+        0.035,
+        0,
+        0.3 + 0.168 * index,
+        0.337,
+        0.023,
+      );
       box(cabinetGroup, steel, 1.14, 0.027, 0.04, 0, 0.335 + 0.168 * index, 0.376, 0.011);
     }
     for (const a of [-0.67, 0.67]) {
       for (const b of [-0.21, 0.21]) {
-        const tire = mesh(cabinetGroup, new CylinderGeometry(0.094, 0.094, 0.077, 10), black, a, 0.111, b);
+        const tire = mesh(
+          cabinetGroup,
+          new CylinderGeometry(0.094, 0.094, 0.077, 10),
+          black,
+          a,
+          0.111,
+          b,
+        );
         tire.rotation.z = Math.PI / 2;
       }
     }
@@ -120,7 +137,14 @@ export function makeGarage(scene: Scene): Garage {
       const y = 1.74 + Math.sin(index) * 0.075;
       const tool = box(cabinetGroup, steel, 0.048, 0.45, 0.033, x, y, -0.244, 0.011);
       tool.rotation.z = index % 2 ? 0.11 : -0.09;
-      mesh(cabinetGroup, new TorusGeometry(0.065, 0.014, 6, 12), steel, x - 0.013, y + 0.21, -0.217);
+      mesh(
+        cabinetGroup,
+        new TorusGeometry(0.065, 0.014, 6, 12),
+        steel,
+        x - 0.013,
+        y + 0.21,
+        -0.217,
+      );
     }
   }
 
@@ -139,7 +163,14 @@ export function makeGarage(scene: Scene): Garage {
       const a = -0.87 + index * 0.58;
       box(shelfGroup, index % 2 ? edge : gold, 0.44, 0.34, 0.47, a, 0.42, 0.05, 0.04);
       for (let j = 0; j < 3; j++) {
-        const tire = mesh(shelfGroup, new TorusGeometry(0.214, 0.07, 8, 19), black, a, 1.014 + 0.137 * j, 0);
+        const tire = mesh(
+          shelfGroup,
+          new TorusGeometry(0.214, 0.07, 8, 19),
+          black,
+          a,
+          1.014 + 0.137 * j,
+          0,
+        );
         tire.rotation.x = Math.PI / 2;
       }
       mesh(shelfGroup, new TorusGeometry(0.212, 0.039, 8, 20), steel, a, 2, 0.08);
@@ -202,7 +233,14 @@ export function makeGarage(scene: Scene): Garage {
   const glowMap = new CanvasTexture(canvas);
   const glow = new PlaneGeometry(1, 1);
 
-  function pool(x: number, z: number, color: string, width: number, depth: number, opacity: number): void {
+  function pool(
+    x: number,
+    z: number,
+    color: string,
+    width: number,
+    depth: number,
+    opacity: number,
+  ): void {
     const object = mesh(
       set,
       glow,
@@ -264,7 +302,9 @@ export function makeGarage(scene: Scene): Garage {
     if (Array.isArray(object.material)) {
       return;
     }
-    const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone();
+    const geometry = object.geometry.index
+      ? object.geometry.toNonIndexed()
+      : object.geometry.clone();
     geometry.applyMatrix4(object.matrixWorld);
     const list = bags.get(object.material) ?? [];
     list.push(geometry);

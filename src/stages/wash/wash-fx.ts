@@ -62,7 +62,12 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
   const up = new Vector3(0, 1, 0);
   const pool = new InstancedMesh(
     new SphereGeometry(1, 7, 5),
-    new MeshBasicMaterial({ color: "#a6efff", transparent: true, opacity: 0.83, depthWrite: false }),
+    new MeshBasicMaterial({
+      color: "#a6efff",
+      transparent: true,
+      opacity: 0.83,
+      depthWrite: false,
+    }),
     count,
   );
   pool.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -98,7 +103,13 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
       drop.v
         .copy(toward)
         .multiplyScalar(0.38 + Math.random() * 1.25)
-        .add(fly.set((Math.random() - 0.5) * 2.7, 0.48 + Math.random() * 1.93, (Math.random() - 0.5) * 2.5));
+        .add(
+          fly.set(
+            (Math.random() - 0.5) * 2.7,
+            0.48 + Math.random() * 1.93,
+            (Math.random() - 0.5) * 2.5,
+          ),
+        );
     }
   }
 
@@ -118,15 +129,13 @@ export function createWashFx(scene: Scene, camera: Camera, elements: WashFxEleme
     if (canWash) {
       const nozzleWidth = Math.min(126, Math.max(72, width * 0.2), height * 0.242);
       const scale = (2 * nozzleWidth) / 112;
-      const aim = impact
-        ? project(impact)
-        : active && screen
-          ? screen
-          : project(idleAim);
+      const aim = impact ? project(impact) : active && screen ? screen : project(idleAim);
       const [targetX, targetY] = aim;
       const sway = idle ? Math.sin(now * 0.0024) : 0;
       const bob = idle ? Math.cos(now * 0.0038) : 0;
-      const baseX = active ? width * (0.824 + (targetX / width - 0.5) * 0.21) : width * (0.85 + 0.024 * sway);
+      const baseX = active
+        ? width * (0.824 + (targetX / width - 0.5) * 0.21)
+        : width * (0.85 + 0.024 * sway);
       const baseY = height * (active ? 0.929 : 0.944 + 0.009 * bob);
       const targetAngle = Math.atan2(targetX - baseX, baseY - targetY);
       if (!visible) {

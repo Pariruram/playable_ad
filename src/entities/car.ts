@@ -1,4 +1,11 @@
-import { CylinderGeometry, MathUtils, Mesh, MeshPhysicalMaterial, TorusGeometry, Vector3 } from "three";
+import {
+  CylinderGeometry,
+  MathUtils,
+  Mesh,
+  MeshPhysicalMaterial,
+  TorusGeometry,
+  Vector3,
+} from "three";
 import type { Group, Material, Scene } from "three";
 import { loadCarModel } from "../core/assets";
 import { box, group, material, mesh } from "./primitives";
@@ -77,8 +84,12 @@ export async function createHero(scene: Scene): Promise<Hero> {
     clean[at] = x;
     clean[at + 1] = y;
     clean[at + 2] = z;
-    const hood = Math.exp(-(((x - 0.43) / 0.28) ** 2 + ((y - 0.91) / 0.24) ** 2 + ((z + 1.44) / 0.37) ** 2));
-    const fender = Math.exp(-(((x - 0.95) / 0.29) ** 2 + ((y - 0.77) / 0.22) ** 2 + ((z + 1.27) / 0.29) ** 2));
+    const hood = Math.exp(
+      -(((x - 0.43) / 0.28) ** 2 + ((y - 0.91) / 0.24) ** 2 + ((z + 1.44) / 0.37) ** 2),
+    );
+    const fender = Math.exp(
+      -(((x - 0.95) / 0.29) ** 2 + ((y - 0.77) / 0.22) ** 2 + ((z + 1.27) / 0.29) ** 2),
+    );
     damaged[at] = x - 0.168 * fender;
     damaged[at + 1] = y - 0.122 * hood + 0.021 * fender;
     damaged[at + 2] = z + 0.052 * hood;
@@ -131,7 +142,17 @@ export async function createHero(scene: Scene): Promise<Hero> {
         box(part, color, 0.145, 0.115, 1.33, side * 0.968, 0.156, 0, 0.044);
         box(part, variant === 2 ? cold : night, 0.16, 0.066, 1.43, side * 0.992, 0.096, 0, 0.031);
         if (variant > 0) {
-          const winglet = box(part, variant === 2 ? silver : gun, 0.36, 0.105, 0.21, side * 0.7, 0.205, -2.106, 0.04);
+          const winglet = box(
+            part,
+            variant === 2 ? silver : gun,
+            0.36,
+            0.105,
+            0.21,
+            side * 0.7,
+            0.205,
+            -2.106,
+            0.04,
+          );
           winglet.rotation.z = side * 0.16;
         }
         if (variant === 2) {
@@ -213,10 +234,30 @@ export async function createHero(scene: Scene): Promise<Hero> {
         );
         end.rotation.x = -0.16;
       }
-      const top = box(part, variant === 1 ? gun : paint, width, 0.091, variant === 0 ? 0.18 : 0.36, 0, height, z, 0.036);
+      const top = box(
+        part,
+        variant === 1 ? gun : paint,
+        width,
+        0.091,
+        variant === 0 ? 0.18 : 0.36,
+        0,
+        height,
+        z,
+        0.036,
+      );
       top.rotation.x = -0.145;
       if (variant === 2) {
-        const lower = box(part, night, width * 0.93, 0.067, 0.25, 0, height - 0.22, z + 0.038, 0.028);
+        const lower = box(
+          part,
+          night,
+          width * 0.93,
+          0.067,
+          0.25,
+          0,
+          height - 0.22,
+          z + 0.038,
+          0.028,
+        );
         lower.rotation.x = -0.07;
       }
     }

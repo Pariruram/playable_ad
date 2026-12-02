@@ -103,7 +103,14 @@ export function nightRoad(scene: Scene): NightRoad {
       for (let k = 0; k < Math.min(6, height * 0.5); k++) {
         if (gen(index + 80 + k) > 0.39) {
           const target = gen(index + k + 300) > 0.78 ? pinks : windows;
-          target.push([x + 0.13 * width, height - 0.65 - k * 0.85, z + depth * 0.5 + 0.012, 0.62, 1, 1]);
+          target.push([
+            x + 0.13 * width,
+            height - 0.65 - k * 0.85,
+            z + depth * 0.5 + 0.012,
+            0.62,
+            1,
+            1,
+          ]);
         }
       }
     }
@@ -122,7 +129,10 @@ export function nightRoad(scene: Scene): NightRoad {
   }
   const skyGeometry = new BufferGeometry();
   skyGeometry.setAttribute("position", new Float32BufferAttribute(sky, 3));
-  const stars = new Points(skyGeometry, new PointsMaterial({ color: "#86add0", size: 0.18, transparent: true, opacity: 0.75 }));
+  const stars = new Points(
+    skyGeometry,
+    new PointsMaterial({ color: "#86add0", size: 0.18, transparent: true, opacity: 0.75 }),
+  );
   scene.add(stars);
 
   const glowCanvas = document.createElement("canvas");
@@ -148,7 +158,11 @@ export function nightRoad(scene: Scene): NightRoad {
   });
   const plane = new PlaneGeometry(4.2, 7.7);
   plane.rotateX(-Math.PI / 2);
-  many(plane, glowMaterial, rays.map((value) => [value[0], 0.008, value[2]]));
+  many(
+    plane,
+    glowMaterial,
+    rays.map((value) => [value[0], 0.008, value[2]]),
+  );
 
   const ahead = road.clone();
   const behind = road.clone();

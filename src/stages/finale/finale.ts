@@ -204,12 +204,17 @@ export function createFinale({
     garage.shadow.position.z = z;
     roll(distance);
 
-    const azimuth = MathUtils.lerp(Math.atan2(from.x, from.z), 0.19 - 0.075 * speedBlend, cameraBlend);
+    const azimuth = MathUtils.lerp(
+      Math.atan2(from.x, from.z),
+      0.19 - 0.075 * speedBlend,
+      cameraBlend,
+    );
     const startDistance = Math.hypot(from.x, from.z);
     const distanceFromCar = MathUtils.lerp(startDistance, 6.45 + speedBlend * 0.75, cameraBlend);
     desired.set(
       Math.sin(azimuth) * distanceFromCar + drift * 0.65,
-      MathUtils.lerp(from.y, 2.52 + 0.36 * speedBlend, cameraBlend) + Math.sin(distance * 0.26) * cruise * 0.034,
+      MathUtils.lerp(from.y, 2.52 + 0.36 * speedBlend, cameraBlend) +
+        Math.sin(distance * 0.26) * cruise * 0.034,
       z + Math.cos(azimuth) * distanceFromCar,
     );
     camera.position.copy(desired);
@@ -249,8 +254,16 @@ export function createFinale({
         for (const side of [-1, 1]) {
           const puff = puffs[cursor++ % count];
           puff.max = puff.life = 0.72 + Math.random() * 0.54;
-          puff.p.set(side * (0.93 + Math.random() * 0.13), 0.19 + Math.random() * 0.16, z + 1.25 + Math.random() * 0.26);
-          puff.v.set(side * (0.3 + Math.random() * 1.2), 0.38 + Math.random() * 0.78, 1.1 + Math.random() * 1.4);
+          puff.p.set(
+            side * (0.93 + Math.random() * 0.13),
+            0.19 + Math.random() * 0.16,
+            z + 1.25 + Math.random() * 0.26,
+          );
+          puff.v.set(
+            side * (0.3 + Math.random() * 1.2),
+            0.38 + Math.random() * 0.78,
+            1.1 + Math.random() * 1.4,
+          );
           puff.scale = 0.58 + Math.random() * 0.37;
           puff.rot = Math.random() * 6.28;
         }

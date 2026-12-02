@@ -148,11 +148,7 @@ export function buildAtlas(
     const id = faces.push(face) - 1;
     for (let j = 0; j < 3; j++) {
       const next = (j + 1) % 3;
-      add(
-        uvEdges,
-        edgeKey(key([...a[j], ...v[j]]), key([...a[next], ...v[next]])),
-        [id, j],
-      );
+      add(uvEdges, edgeKey(key([...a[j], ...v[j]]), key([...a[next], ...v[next]])), [id, j]);
     }
   }
 

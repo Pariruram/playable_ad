@@ -1,1 +1,71 @@
-.end-card{position:absolute;inset:0;display:grid;place-items:center;padding:0 18px;color:#f7fbff;text-align:center;animation:end-in .35s ease-out both}.store-cta{pointer-events:auto;touch-action:manipulation;color:#17243a;text-decoration:none;background:linear-gradient(#ffd778,#ff9129);border:1px solid #ffe7a9;box-shadow:0 6px 0 #b64f19,0 10px 29px #06101cbf;border-radius:100px;width:min(76%,310px);padding:14px 25px;font:950 clamp(23px,6vw,32px) system-ui,sans-serif}.store-cta:hover,.store-cta:focus-visible{background:linear-gradient(#ffe8af,#ffad46)}.store-cta:active{transform:translateY(3px);box-shadow:0 2px 0 #ad4b19}.replay-ad{position:absolute;bottom:max(13px,env(safe-area-inset-bottom));left:50%;translate:-50% 0;pointer-events:auto;touch-action:manipulation;cursor:pointer;min-height:38px;padding:0 15px;color:#d1ebfc;background:#102842cf;border:1px solid #91b7d249;border-radius:50px;font:750 13px system-ui,sans-serif}.replay-ad:hover{text-decoration:underline}@keyframes end-in{from{opacity:0;scale:.96}to{opacity:1;scale:1}}@media(prefers-reduced-motion:reduce){.end-card{animation:none}}
+.end-card {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 18px;
+  color: #f7fbff;
+  text-align: center;
+  animation: end-in 0.35s ease-out both;
+}
+.store-cta {
+  pointer-events: auto;
+  touch-action: manipulation;
+  color: #17243a;
+  text-decoration: none;
+  background: linear-gradient(#ffd778, #ff9129);
+  border: 1px solid #ffe7a9;
+  box-shadow:
+    0 6px 0 #b64f19,
+    0 10px 29px #06101cbf;
+  border-radius: 100px;
+  width: min(76%, 310px);
+  padding: 14px 25px;
+  font:
+    950 clamp(23px, 6vw, 32px) system-ui,
+    sans-serif;
+}
+.store-cta:hover,
+.store-cta:focus-visible {
+  background: linear-gradient(#ffe8af, #ffad46);
+}
+.store-cta:active {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #ad4b19;
+}
+.replay-ad {
+  position: absolute;
+  bottom: max(13px, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+  min-height: 38px;
+  padding: 0 15px;
+  color: #d1ebfc;
+  background: #102842cf;
+  border: 1px solid #91b7d249;
+  border-radius: 50px;
+  font:
+    750 13px system-ui,
+    sans-serif;
+}
+.replay-ad:hover {
+  text-decoration: underline;
+}
+@keyframes end-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .end-card {
+    animation: none;
+  }
+}

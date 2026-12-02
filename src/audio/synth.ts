@@ -76,7 +76,13 @@ function wave(kind: string, phase: number, duty?: number): number {
   return Math.sin(TAU * p);
 }
 
-function renderLayer(layer: Layer, out: Float32Array, rate: number, start: number, seed: number): void {
+function renderLayer(
+  layer: Layer,
+  out: Float32Array,
+  rate: number,
+  start: number,
+  seed: number,
+): void {
   const total = out.length / rate;
   const duration = Math.min(layer.dur ?? total - start, total - start);
   const count = Math.max(0, Math.floor(duration * rate));
@@ -85,7 +91,9 @@ function renderLayer(layer: Layer, out: Float32Array, rate: number, start: numbe
   const flat = layer.env === "flat";
   const envelope = Array.isArray(layer.env) ? layer.env : undefined;
   const [attack, decay, hold] =
-    flat || !envelope ? [0, 0, 0] : [envelope[0] ?? 0.002, envelope[1] ?? duration, envelope[2] ?? 0];
+    flat || !envelope
+      ? [0, 0, 0]
+      : [envelope[0] ?? 0.002, envelope[1] ?? duration, envelope[2] ?? 0];
   const noise = layer.kind === "noise" ? noiseSource(layer.color ?? "white", seed) : null;
   let phase = 0;
   let mod = 0;
@@ -138,7 +146,8 @@ function renderLayer(layer: Layer, out: Float32Array, rate: number, start: numbe
         }
       }
     } else if (layer.kind === "fm") {
-      const index = (layer.index?.[0] ?? 0) + ((layer.index?.[1] ?? 0) - (layer.index?.[0] ?? 0)) * u;
+      const index =
+        (layer.index?.[0] ?? 0) + ((layer.index?.[1] ?? 0) - (layer.index?.[0] ?? 0)) * u;
       mod += (hz * (layer.ratio ?? 1)) / rate;
       phase += hz / rate;
       value = Math.sin(TAU * phase + index * Math.sin(TAU * mod));

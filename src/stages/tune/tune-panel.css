@@ -1,1 +1,133 @@
-.ad-tune{position:absolute;left:50%;bottom:0;translate:-50% 0;width:min(100%,540px);padding:19px 15px max(13px,env(safe-area-inset-bottom));background:linear-gradient(transparent,#091b2bee 35%,#071423);text-align:center;color:#f2fbff}.ad-tune-title{margin:3px 0 8px;text-transform:uppercase;font:italic 950 clamp(22px,5.3vw,34px)/1 system-ui,sans-serif;letter-spacing:-.045em;text-shadow:0 3px 9px #06121b}.ad-tune-counter{display:flex;justify-content:center;align-items:center;gap:7px;margin:0 auto 2px}.ad-tune-counter .ad-step{display:block;width:clamp(39px,12vw,62px);font-style:normal;opacity:.57;filter:brightness(.8);transition:opacity .25s,filter .25s}.ad-tune-counter .ad-step.active{opacity:.9;filter:none}.ad-tune-counter .ad-step.current{opacity:1;filter:drop-shadow(0 1px 7px #65d5ff9c);transform:scale(1.10)}.ad-step svg{display:block;width:100%;height:auto}.ad-tune-counter b{width:clamp(20px,9vw,48px);height:4px;border-radius:8px;background:#374d61}.ad-tune-counter b.active{background:#a1f5ff;box-shadow:0 0 8px #64d9fadc}.ad-tune-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.ad-tune-choices button{pointer-events:auto;touch-action:manipulation;cursor:pointer;display:grid;place-items:center;grid-template-rows:auto auto;gap:1px;min-height:72px;padding:3px 2px 7px;color:#eefaff;background:radial-gradient(ellipse at 50% 36%,#345773,#132a43 79%);border:1px solid #6590a8;border-radius:13px;box-shadow:0 4px 0 #0b182b;font:800 clamp(11px,3vw,14px)/1.15 system-ui,sans-serif}.ad-tune-choices button svg{width:min(96px,92%);height:clamp(46px,8vh,69px);filter:drop-shadow(0 3px 3px #071523)}.ad-tune-choices button:hover,.ad-tune-choices button:focus-visible{border-color:#b9f7ff;background:#2f5a70}.ad-tune-choices button:active{transform:translateY(3px)}.ad-tune-choices button:disabled{opacity:.6;cursor:default}.ad-tune-choices button.chosen{opacity:1;background:#65452e;border-color:#ffbe78}.ad-tune-flash{position:absolute;inset:0;opacity:0;mix-blend-mode:screen;background:radial-gradient(ellipse at 50% 56%,#fff8e4,transparent 62%)}@media(max-height:540px){.ad-tune{padding-top:5px;padding-bottom:8px}.ad-tune-counter .ad-step{width:39px}.ad-tune-choices button{min-height:50px}.ad-tune-choices button svg{height:30px}.ad-tune-title{font-size:20px;margin:0 0 5px}}
+.ad-tune {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  translate: -50% 0;
+  width: min(100%, 540px);
+  padding: 19px 15px max(13px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, #091b2bee 35%, #071423);
+  text-align: center;
+  color: #f2fbff;
+}
+.ad-tune-title {
+  margin: 3px 0 8px;
+  text-transform: uppercase;
+  font:
+    italic 950 clamp(22px, 5.3vw, 34px)/1 system-ui,
+    sans-serif;
+  letter-spacing: -0.045em;
+  text-shadow: 0 3px 9px #06121b;
+}
+.ad-tune-counter {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 7px;
+  margin: 0 auto 2px;
+}
+.ad-tune-counter .ad-step {
+  display: block;
+  width: clamp(39px, 12vw, 62px);
+  font-style: normal;
+  opacity: 0.57;
+  filter: brightness(0.8);
+  transition:
+    opacity 0.25s,
+    filter 0.25s;
+}
+.ad-tune-counter .ad-step.active {
+  opacity: 0.9;
+  filter: none;
+}
+.ad-tune-counter .ad-step.current {
+  opacity: 1;
+  filter: drop-shadow(0 1px 7px #65d5ff9c);
+  transform: scale(1.1);
+}
+.ad-step svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.ad-tune-counter b {
+  width: clamp(20px, 9vw, 48px);
+  height: 4px;
+  border-radius: 8px;
+  background: #374d61;
+}
+.ad-tune-counter b.active {
+  background: #a1f5ff;
+  box-shadow: 0 0 8px #64d9fadc;
+}
+.ad-tune-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.ad-tune-choices button {
+  pointer-events: auto;
+  touch-action: manipulation;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  grid-template-rows: auto auto;
+  gap: 1px;
+  min-height: 72px;
+  padding: 3px 2px 7px;
+  color: #eefaff;
+  background: radial-gradient(ellipse at 50% 36%, #345773, #132a43 79%);
+  border: 1px solid #6590a8;
+  border-radius: 13px;
+  box-shadow: 0 4px 0 #0b182b;
+  font:
+    800 clamp(11px, 3vw, 14px)/1.15 system-ui,
+    sans-serif;
+}
+.ad-tune-choices button svg {
+  width: min(96px, 92%);
+  height: clamp(46px, 8vh, 69px);
+  filter: drop-shadow(0 3px 3px #071523);
+}
+.ad-tune-choices button:hover,
+.ad-tune-choices button:focus-visible {
+  border-color: #b9f7ff;
+  background: #2f5a70;
+}
+.ad-tune-choices button:active {
+  transform: translateY(3px);
+}
+.ad-tune-choices button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.ad-tune-choices button.chosen {
+  opacity: 1;
+  background: #65452e;
+  border-color: #ffbe78;
+}
+.ad-tune-flash {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  mix-blend-mode: screen;
+  background: radial-gradient(ellipse at 50% 56%, #fff8e4, transparent 62%);
+}
+@media (max-height: 540px) {
+  .ad-tune {
+    padding-top: 5px;
+    padding-bottom: 8px;
+  }
+  .ad-tune-counter .ad-step {
+    width: 39px;
+  }
+  .ad-tune-choices button {
+    min-height: 50px;
+  }
+  .ad-tune-choices button svg {
+    height: 30px;
+  }
+  .ad-tune-title {
+    font-size: 20px;
+    margin: 0 0 5px;
+  }
+}

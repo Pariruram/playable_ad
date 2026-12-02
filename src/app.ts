@@ -188,7 +188,10 @@ export async function createApp(): Promise<App> {
 
   function rayHit(x: number, y: number): Vector3 | null {
     const bounds = canvas.getBoundingClientRect();
-    pointer.set(((x - bounds.left) / bounds.width) * 2 - 1, 1 - ((y - bounds.top) / bounds.height) * 2);
+    pointer.set(
+      ((x - bounds.left) / bounds.width) * 2 - 1,
+      1 - ((y - bounds.top) / bounds.height) * 2,
+    );
     raycaster.setFromCamera(pointer, camera);
     return raycaster.intersectObject(hero.body, false)[0]?.point ?? null;
   }
@@ -270,7 +273,11 @@ export async function createApp(): Promise<App> {
   }
 
   const onPointerDown = (event: PointerEvent) => {
-    if ((!canWash() && flow.state !== "idle" && flow.state !== "intro") || active !== null || event.button !== 0) {
+    if (
+      (!canWash() && flow.state !== "idle" && flow.state !== "intro") ||
+      active !== null ||
+      event.button !== 0
+    ) {
       return;
     }
     activate();
@@ -309,7 +316,10 @@ export async function createApp(): Promise<App> {
     if (event.type === "pointerup") {
       if (flow.state === "intro") {
         firstTap = [event.clientX, event.clientY];
-      } else if (prevScreen && (prevScreen[0] !== event.clientX || prevScreen[1] !== event.clientY)) {
+      } else if (
+        prevScreen &&
+        (prevScreen[0] !== event.clientX || prevScreen[1] !== event.clientY)
+      ) {
         push(event);
       }
     } else {
@@ -323,7 +333,11 @@ export async function createApp(): Promise<App> {
     }
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    if (flow.state === "idle" && !event.repeat && (event.code === "Space" || event.code === "Enter")) {
+    if (
+      flow.state === "idle" &&
+      !event.repeat &&
+      (event.code === "Space" || event.code === "Enter")
+    ) {
       event.preventDefault();
       activate();
     }
@@ -350,7 +364,8 @@ export async function createApp(): Promise<App> {
       TIMING.turn,
       (progress) => {
         const eased = smooth(progress);
-        const pull = progress < 0.78 ? 0.255 * Math.pow(Math.sin((Math.PI * progress) / 0.78), 1.24) : 0;
+        const pull =
+          progress < 0.78 ? 0.255 * Math.pow(Math.sin((Math.PI * progress) / 0.78), 1.24) : 0;
         const bumpProgress = MathUtils.clamp((progress - 0.75) / 0.25, 0, 1);
         const bump =
           reduced.matches || progress === 1
@@ -401,7 +416,8 @@ export async function createApp(): Promise<App> {
       const fromAngle = rig.state.angle;
       const fromZoom = rig.state.zoom;
       const fromLook = rig.state.look.clone();
-      const delta = MathUtils.euclideanModulo(pose.angle - fromAngle + Math.PI, Math.PI * 2) - Math.PI;
+      const delta =
+        MathUtils.euclideanModulo(pose.angle - fromAngle + Math.PI, Math.PI * 2) - Math.PI;
       tunePose = { start: performance.now() };
       look.set(0, pose.y, pose.forward);
       rig.animate(

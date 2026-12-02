@@ -28,10 +28,4 @@ declare const __AD_PACKAGE__: "single" | "zip" | "dev";
  * `vite serve` -> `"preview"`; `vite build` -> `process.env.VITE_AD_NETWORK ?? "preview"`.
  */
 declare const __AD_NETWORK__:
-  | "google"
-  | "meta"
-  | "tiktok"
-  | "mraid"
-  | "unity"
-  | "applovin"
-  | "preview";
+  "google" | "meta" | "tiktok" | "mraid" | "unity" | "applovin" | "preview";

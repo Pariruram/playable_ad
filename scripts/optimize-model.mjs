@@ -13,7 +13,13 @@ import { resolve } from "node:path";
 import process from "node:process";
 import { NodeIO, PropertyType } from "@gltf-transform/core";
 import { KHRMeshQuantization } from "@gltf-transform/extensions";
-import { dedup, listTextureSlots, prune, quantize, textureCompress } from "@gltf-transform/functions";
+import {
+  dedup,
+  listTextureSlots,
+  prune,
+  quantize,
+  textureCompress,
+} from "@gltf-transform/functions";
 import sharp from "sharp";
 
 const BUDGET_BYTES = 800 * 1024;
@@ -39,7 +45,13 @@ const ATTRIBUTE_PATTERN = /^(NORMAL|TEXCOORD_\d+)$/;
 
 const TEXTURE_TARGETS = [
   { slot: "baseColorTexture", size: 1024, format: "jpeg", quality: 84, chromaSubsampling: "4:2:0" },
-  { slot: "metallicRoughnessTexture", size: 512, format: "jpeg", quality: 82, chromaSubsampling: "4:4:4" },
+  {
+    slot: "metallicRoughnessTexture",
+    size: 512,
+    format: "jpeg",
+    quality: 82,
+    chromaSubsampling: "4:4:4",
+  },
   { slot: "normalTexture", size: 512, format: "jpeg", quality: 92, chromaSubsampling: "4:4:4" },
 ];
 
@@ -132,7 +144,8 @@ function verify(document, bytes) {
 
   for (const name of TIRE_NAMES) {
     const extras = nodes.find((node) => node.getName() === name).getExtras();
-    if (!Array.isArray(extras.center) || extras.center.length !== 3) throw new Error(`${name}: bad center.`);
+    if (!Array.isArray(extras.center) || extras.center.length !== 3)
+      throw new Error(`${name}: bad center.`);
     if (typeof extras.radius !== "number") throw new Error(`${name}: bad radius.`);
     if (typeof extras.outerX !== "number") throw new Error(`${name}: bad outerX.`);
   }
@@ -166,7 +179,12 @@ function verify(document, bytes) {
   }
 
   if (size > BUDGET_BYTES) throw new Error(`GLB is ${size} B, over the ${BUDGET_BYTES} B budget.`);
-  return { nodes: names, uv1Count: uv1.getCount(), materials: materials.length, textures: textures.length };
+  return {
+    nodes: names,
+    uv1Count: uv1.getCount(),
+    materials: materials.length,
+    textures: textures.length,
+  };
 }
 
 function report(document, bytes) {
@@ -190,19 +208,28 @@ async function main() {
   if (!args.check) {
     for (const target of TEXTURE_TARGETS) await compressSlot(document, target);
 
-    await document.transform(prune({
-      propertyTypes: [PropertyType.ACCESSOR, PropertyType.MATERIAL, PropertyType.TEXTURE],
-      keepAttributes: true,
-      keepExtras: true,
-      keepLeaves: true,
-      keepSolidTextures: true,
-    }));
-    await document.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MATERIAL], keepUniqueNames: true }));
-    await document.transform(quantize({
-      pattern: ATTRIBUTE_PATTERN,
-      quantizeNormal: 10,
-      quantizeTexcoord: 12,
-    }));
+    await document.transform(
+      prune({
+        propertyTypes: [PropertyType.ACCESSOR, PropertyType.MATERIAL, PropertyType.TEXTURE],
+        keepAttributes: true,
+        keepExtras: true,
+        keepLeaves: true,
+        keepSolidTextures: true,
+      }),
+    );
+    await document.transform(
+      dedup({
+        propertyTypes: [PropertyType.ACCESSOR, PropertyType.MATERIAL],
+        keepUniqueNames: true,
+      }),
+    );
+    await document.transform(
+      quantize({
+        pattern: ATTRIBUTE_PATTERN,
+        quantizeNormal: 10,
+        quantizeTexcoord: 12,
+      }),
+    );
     // glTF-Transform only declares KHR_mesh_quantization when POSITION is
     // quantized; NORMAL/TEXCOORD quantization still needs the declaration.
     document.createExtension(KHRMeshQuantization).setRequired(true);
@@ -216,8 +243,12 @@ async function main() {
   log("output:");
   report(document, outputBytes.byteLength);
   const details = verify(document, outputBytes);
-  log(`verified: ${details.nodes.length} nodes, uv1 ${details.uv1Count} verts, ${details.materials} material, ${details.textures} embedded textures`);
-  log(`result: ${beforeBytes} B -> ${outputBytes.byteLength} B (${(100 - (outputBytes.byteLength / beforeBytes) * 100).toFixed(1)}% smaller)`);
+  log(
+    `verified: ${details.nodes.length} nodes, uv1 ${details.uv1Count} verts, ${details.materials} material, ${details.textures} embedded textures`,
+  );
+  log(
+    `result: ${beforeBytes} B -> ${outputBytes.byteLength} B (${(100 - (outputBytes.byteLength / beforeBytes) * 100).toFixed(1)}% smaller)`,
+  );
 }
 
 main().catch((error) => {

@@ -104,7 +104,9 @@ export function createAudio(): AudioPort {
       return;
     }
     const up =
-      time < 1.08 ? 0.64 + 0.57 * Math.pow(Math.sin((time / 1.08) * Math.PI), 2) : 0.9 + Math.min(0.94, speed / 25);
+      time < 1.08
+        ? 0.64 + 0.57 * Math.pow(Math.sin((time / 1.08) * Math.PI), 2)
+        : 0.9 + Math.min(0.94, speed / 25);
     const shift = time > 1.9 ? 0.075 * Math.sin(time * 7) : 0;
     engine.playbackRate.setTargetAtTime(up + shift, context.currentTime, 0.045);
     sub?.playbackRate.setTargetAtTime(0.64 * (up + shift), context.currentTime, 0.048);

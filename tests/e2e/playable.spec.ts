@@ -61,9 +61,13 @@ test("production Meta playable: no network, full flow, CTA once", async ({ page 
   });
 
   await page.goto(pathToFileURL(artifact).href, { waitUntil: "load" });
-  await page.waitForFunction(() => document.getElementById("loading")?.hasAttribute("hidden"), null, {
-    timeout: 60_000,
-  });
+  await page.waitForFunction(
+    () => document.getElementById("loading")?.hasAttribute("hidden"),
+    null,
+    {
+      timeout: 60_000,
+    },
+  );
 
   await expect(page.locator("canvas")).toBeVisible();
   await expect(page.locator("#error")).toBeHidden();
@@ -81,17 +85,25 @@ test("production Meta playable: no network, full flow, CTA once", async ({ page 
   await page.waitForTimeout(700);
 
   await wash(page, box);
-  await page.waitForFunction(() => document.getElementById("tracker")?.getAttribute("aria-valuenow") === "50", null, {
-    timeout: 45_000,
-  });
+  await page.waitForFunction(
+    () => document.getElementById("tracker")?.getAttribute("aria-valuenow") === "50",
+    null,
+    {
+      timeout: 45_000,
+    },
+  );
 
   // The turn button has an infinite attention animation, so Playwright cannot wait for stability.
   await page.locator("#turn").click({ force: true });
   await page.waitForTimeout(1500);
   await wash(page, box);
-  await page.waitForFunction(() => document.getElementById("tracker")?.getAttribute("aria-valuenow") === "100", null, {
-    timeout: 45_000,
-  });
+  await page.waitForFunction(
+    () => document.getElementById("tracker")?.getAttribute("aria-valuenow") === "100",
+    null,
+    {
+      timeout: 45_000,
+    },
+  );
 
   await expect(page.locator(".ad-tune")).toBeVisible({ timeout: 15_000 });
   for (let stage = 0; stage < 3; stage++) {

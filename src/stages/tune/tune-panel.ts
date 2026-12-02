@@ -51,7 +51,9 @@ export function createTunePanel(host: HTMLElement, options: TunePanelOptions): T
   const titleElement = title;
   const cardsElement = cards;
   const counterElement = counter;
-  counterElement.innerHTML = [0, 1, 2].map((index) => `<i class="ad-step">${partArt(index, 1)}</i>`).join("<b></b>");
+  counterElement.innerHTML = [0, 1, 2]
+    .map((index) => `<i class="ad-step">${partArt(index, 1)}</i>`)
+    .join("<b></b>");
 
   const flash = document.createElement("i");
   flash.className = "ad-tune-flash";
@@ -117,7 +119,9 @@ export function createTunePanel(host: HTMLElement, options: TunePanelOptions): T
     }
     const progress = Math.min(1, (now - animation.start) / 690);
     const spring =
-      progress < 0.77 ? 1 - (progress / 0.77) ** 2.3 : -0.1 * Math.sin((Math.PI * (progress - 0.77)) / 0.23);
+      progress < 0.77
+        ? 1 - (progress / 0.77) ** 2.3
+        : -0.1 * Math.sin((Math.PI * (progress - 0.77)) / 0.23);
     animation.part.position.y = animation.original + animation.lift * spring;
     if (progress === 1) {
       animation.part.position.y = animation.original;

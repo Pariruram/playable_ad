@@ -1,6 +1,8 @@
 :root {
   color-scheme: dark;
-  font: 750 14px system-ui, sans-serif;
+  font:
+    750 14px system-ui,
+    sans-serif;
   background: #0d1722;
   color: #ebf7ff;
 }
@@ -62,7 +64,9 @@ canvas {
   background: radial-gradient(circle at 32% 24%, #e8fdff, #99ecff 52%, #56c2ee);
   border: 3px solid #d2f8ff;
   border-radius: 50%;
-  box-shadow: 0 7px 0 #1d688a, 0 12px 33px #031d31b3;
+  box-shadow:
+    0 7px 0 #1d688a,
+    0 12px 33px #031d31b3;
   animation: attention 1.12s ease-in-out infinite;
   isolation: isolate;
 }
@@ -233,7 +237,9 @@ canvas {
 
 #loading p {
   margin: 0 0 12px;
-  font: 800 14px system-ui, sans-serif;
+  font:
+    800 14px system-ui,
+    sans-serif;
   letter-spacing: 0.12em;
 }
 
@@ -241,7 +247,8 @@ canvas {
   width: 160px;
   height: 3px;
   margin: 0 auto;
-  background: linear-gradient(#64e2f8, #64e2f8) left / calc(var(--progress, 0.2) * 100%) 100% no-repeat #2c3036;
+  background: linear-gradient(#64e2f8, #64e2f8) left / calc(var(--progress, 0.2) * 100%) 100%
+    no-repeat #2c3036;
 }
 
 @media (max-height: 550px) {

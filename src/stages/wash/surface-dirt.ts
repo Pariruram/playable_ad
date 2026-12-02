@@ -102,7 +102,11 @@ export function makeDirtTextures(): DirtTextures {
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const index = y * size + x;
-      const v = 0.47 * noise(x, y, 4, 0) + 0.24 * noise(x, y, 12, 1) + 0.18 * noise(x, y, 28, 2) + 0.11 * hash(x, y, 3);
+      const v =
+        0.47 * noise(x, y, 4, 0) +
+        0.24 * noise(x, y, 12, 1) +
+        0.18 * noise(x, y, 28, 2) +
+        0.11 * hash(x, y, 3);
       const u = 0.66 * noise(x, y, 8, 8) + 0.25 * noise(x, y, 24, 6) + 0.09 * hash(x, y, 4);
       rgb.set(
         [Math.round(48 + 143 * v), Math.round(27 + 94 * v), Math.round(17 + 54 * v), 255],
@@ -174,14 +178,27 @@ export function createSurfaceDirt({
   atlasPad = 2,
   allowSubtexel = false,
 }: SurfaceDirtOptions): SurfaceDirt {
-  if (mesh instanceof SkinnedMesh || mesh instanceof InstancedMesh || mesh.morphTargetInfluences?.length) {
+  if (
+    mesh instanceof SkinnedMesh ||
+    mesh instanceof InstancedMesh ||
+    mesh.morphTargetInfluences?.length
+  ) {
     throw new Error("Surface dirt requires a static WebGL mesh.");
   }
-  if (!["uv", "uv1"].includes(uvChannel) || !Number.isInteger(size) || size < SMALL || size % SMALL !== 0) {
+  if (
+    !["uv", "uv1"].includes(uvChannel) ||
+    !Number.isInteger(size) ||
+    size < SMALL ||
+    size % SMALL !== 0
+  ) {
     throw new Error("Expected uv/uv1 and a positive atlas size divisible by 64.");
   }
   const source = mesh.material;
-  if (Array.isArray(source) || !(source instanceof MeshStandardMaterial) || !mesh.geometry.getAttribute("normal")) {
+  if (
+    Array.isArray(source) ||
+    !(source instanceof MeshStandardMaterial) ||
+    !mesh.geometry.getAttribute("normal")
+  ) {
     throw new Error("Expected a single PBR material and mesh normals.");
   }
   if (source.onBeforeCompile !== Material.prototype.onBeforeCompile) {
@@ -253,7 +270,8 @@ export function createSurfaceDirt({
   const probe = new ShaderMaterial({
     uniforms: { mask: { value: targetMask.texture }, point: { value: new Vector2() } },
     vertexShader: SCREEN_VERTEX,
-    fragmentShader: "uniform sampler2D mask;uniform vec2 point;void main(){gl_FragColor=vec4(texture2D(mask,point).rrr,1.);}",
+    fragmentShader:
+      "uniform sampler2D mask;uniform vec2 point;void main(){gl_FragColor=vec4(texture2D(mask,point).rrr,1.);}",
     blending: NoBlending,
     depthTest: false,
     depthWrite: false,

@@ -115,7 +115,8 @@ export function createWashMeter(root: HTMLElement): WashMeter {
   const dropPool = Array.from(root.querySelectorAll<SVGElement>(".wm-drop"));
   let shown = 0;
   let value = 0;
-  let tween: { from: number; to: number; start: number; gain: number; burst: boolean } | null = null;
+  let tween: { from: number; to: number; start: number; gain: number; burst: boolean } | null =
+    null;
   let pop: Animation | undefined;
   let dropSlot = 0;
 
@@ -142,7 +143,11 @@ export function createWashMeter(root: HTMLElement): WashMeter {
           { transform: pose(0.77, 1, heading + 0.16, scale), opacity: 0.81, offset: 0.53 },
           { transform: pose(1, 8, heading + 0.82, scale * 0.61), opacity: 0 },
         ],
-        { duration: 400 + Math.random() * 210, delay: index * 19, easing: "cubic-bezier(.16,.62,.38,1)" },
+        {
+          duration: 400 + Math.random() * 210,
+          delay: index * 19,
+          easing: "cubic-bezier(.16,.62,.38,1)",
+        },
       );
     }
   }

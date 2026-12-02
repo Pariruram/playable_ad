@@ -40,7 +40,7 @@ MRAID builds stay skipped.
   - Acceptance: test passes locally; no flake in two consecutive runs.
   - Commit: `test(e2e): cover production playable flow`
 
-- [ ] **T6.3 — CI + aggregate checks**
+- [x] **T6.3 — CI + aggregate checks**
   - Add `.github/workflows/ci.yml`:
     - Node 22, `npm ci`, `build:all`, `audit:ad`, `typecheck`, `test`, `lint`,
       `npx playwright install --with-deps chromium`, `test:e2e`.
