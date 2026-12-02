@@ -20,6 +20,10 @@ const CHUNK = 234;
 export interface NightRoad {
   advance(distance: number, z: number): void;
   setVisible(visible: boolean): void;
+  /** Reset runtime state (`behindReady`, stars z, light) to constructed values; visuals unchanged. */
+  reset(): void;
+  /** Remove road/stars/clones/light from scene; dispose created geometries/materials/texture once. */
+  dispose(): void;
 }
 
 export function nightRoad(scene: Scene): NightRoad {
@@ -196,6 +200,45 @@ export function nightRoad(scene: Scene): NightRoad {
     setVisible(next: boolean) {
       visible = next;
       applyVisibility();
+    },
+    reset() {
+      behindReady = false;
+      stars.position.z = 0;
+      light.position.set(0, 0, 0);
+      light.intensity = 34;
+      applyVisibility();
+    },
+    dispose() {
+      scene.remove(road, ahead, behind, stars, light);
+      // Clones (`ahead`/`behind`) share geometry/materials with `road`; dispose once on originals.
+      const geometries = new Set<BufferGeometry>();
+      const materials = new Set<Material>();
+      const collect = (object: Object3D): void => {
+        const renderable = object as Object3D & {
+          geometry?: BufferGeometry;
+          material?: Material | Material[];
+        };
+        if (renderable.geometry) {
+          geometries.add(renderable.geometry);
+        }
+        const material = renderable.material;
+        if (Array.isArray(material)) {
+          for (const entry of material) {
+            materials.add(entry);
+          }
+        } else if (material) {
+          materials.add(material);
+        }
+      };
+      road.traverse(collect);
+      stars.traverse(collect);
+      for (const geometry of geometries) {
+        geometry.dispose();
+      }
+      for (const material of materials) {
+        material.dispose();
+      }
+      texture.dispose();
     },
   };
 }

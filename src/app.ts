@@ -15,7 +15,7 @@ import { createHero } from "./entities/car";
 import { makeGarage } from "./entities/garage";
 import { createStrokeInput } from "./input/stroke-input";
 import type { ScreenPoint, StrokeInput } from "./input/stroke-input";
-import { createFinale } from "./stages/finale/finale";
+import { createFinaleStage } from "./stages/finale/finale-stage";
 import { createTuneStage } from "./stages/tune/tune-stage";
 import { createWashStage } from "./stages/wash/wash-stage";
 import type { WashStage } from "./stages/wash/wash-stage";
@@ -198,7 +198,7 @@ export async function createApp(): Promise<App> {
   });
   const offMute = hud.onMute((muted) => audio.setMuted(muted));
 
-  const finale = createFinale({
+  const finale = createFinaleStage({
     scene,
     camera,
     car: hero.car,
@@ -212,10 +212,10 @@ export async function createApp(): Promise<App> {
     onEnd() {
       flow.dispatch("launchDone");
     },
-    onCta() {
-      ad.openStore();
-    },
   });
+
+  // Finale CTA once: end-card emits `finale:cta`; app routes to ad bridge (CTA-once there).
+  const offFinaleCta = gameBus.on("finale:cta", () => ad.openStore());
 
   const tune = createTuneStage(hud.root, {
     install: (stage, variant) => hero.install(stage, variant),
@@ -405,6 +405,8 @@ export async function createApp(): Promise<App> {
       offTuneStage();
       offTuneMount();
       offTuneDone();
+      offFinaleCta();
+      finale.dispose(); // restore scene + remove owned resources before scene.clear()
       strokeInputInstance.dispose(); // app disposes input
       washStage.dispose(); // stage disposes dirt/fx/meter/textures
       window.removeEventListener("keydown", onKeyDown);
