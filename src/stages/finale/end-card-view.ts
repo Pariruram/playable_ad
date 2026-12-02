@@ -1,4 +1,5 @@
 import { gameBus } from "../../app/events";
+import type { EventBus } from "../../app/events";
 import { t } from "../../content";
 import "./finale.css";
 
@@ -17,7 +18,7 @@ export interface EndCardView {
  * Finale end-card view. `.end-card` + `.store-cta` (`t("game.drive")`), `preventDefault`;
  * emits `finale:cta` **once** on the app bus. Appended to `host`.
  */
-export function createEndCardView(host: HTMLElement): EndCardView {
+export function createEndCardView(host: HTMLElement, bus: EventBus = gameBus): EndCardView {
   const panel = document.createElement("section");
   panel.className = "end-card";
   panel.hidden = true;
@@ -36,7 +37,7 @@ export function createEndCardView(host: HTMLElement): EndCardView {
       return;
     }
     fired = true;
-    gameBus.emit("finale:cta", {});
+    bus.emit("finale:cta", {});
   }
 
   cta.addEventListener("click", onClick);

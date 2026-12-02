@@ -1,6 +1,7 @@
 import { Raycaster, Vector2 } from "three";
 import type { Mesh, Object3D, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from "three";
 import { gameBus } from "../../app/events";
+import type { EventBus } from "../../app/events";
 import { ENOUGH, mapWashProgress } from "../../core/progress";
 import type { ScreenPoint } from "../../input/stroke-input";
 import type { Stage } from "../../types";
@@ -48,6 +49,8 @@ export interface WashStageOptions {
   strokeActive?: () => boolean;
   /** Live stroke screen (`StrokeInput.lastScreen`). */
   strokeScreen?: () => [number, number] | null;
+  /** Event bus; defaults to the app-wide `gameBus`. */
+  bus?: EventBus;
 }
 
 export interface WashStage extends Stage {
@@ -84,6 +87,7 @@ export interface WashStage extends Stage {
  */
 export async function createWashStage(options: WashStageOptions): Promise<WashStage> {
   const { renderer, scene, camera, body, car, canvas, hud, isWashing, reducedMotion } = options;
+  const bus = options.bus ?? gameBus;
   const idle = options.idle ?? (() => false);
   const strokeActive = options.strokeActive ?? (() => false);
   const strokeScreen = options.strokeScreen ?? (() => null);
@@ -121,7 +125,7 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
   function setProgress(value: number): void {
     display = value;
     meter.set(value, !reducedMotion());
-    gameBus.emit("wash:progress", { value, side });
+    bus.emit("wash:progress", { value, side });
   }
 
   function rayHit(x: number, y: number): Vector3 | null {
@@ -175,12 +179,12 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
       view.sweep(camera);
       if (side === 0) {
         setProgress(mapped.progress);
-        gameBus.emit("wash:half", {});
+        bus.emit("wash:half", {});
       } else {
         dirt.finish();
         setProgress(mapped.progress);
         fx.celebration();
-        gameBus.emit("wash:done", {});
+        bus.emit("wash:done", {});
       }
     } else {
       setProgress(mapped.progress);

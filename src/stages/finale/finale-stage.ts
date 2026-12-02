@@ -1,6 +1,7 @@
 import { MathUtils, Vector3 } from "three";
 import type { DirectionalLight, Group, HemisphereLight, PerspectiveCamera, Scene } from "three";
 import { gameBus } from "../../app/events";
+import type { EventBus } from "../../app/events";
 import type { AudioPort } from "../../audio/audio";
 import { TIMING } from "../../config";
 import type { Garage } from "../../entities/garage";
@@ -87,6 +88,8 @@ export interface FinaleStageOptions {
   audio: AudioPort;
   host: HTMLElement;
   onEnd?(): void;
+  /** Event bus; defaults to the app-wide `gameBus`. */
+  bus?: EventBus;
 }
 
 export interface FinaleState {
@@ -137,10 +140,11 @@ export function createFinaleStage({
   audio,
   host,
   onEnd,
+  bus = gameBus,
 }: FinaleStageOptions): FinaleStage {
   const road = nightRoad(scene);
   road.setVisible(false);
-  const endCard = createEndCardView(host);
+  const endCard = createEndCardView(host, bus);
   const smoke = createFinaleSmoke(scene);
   const lighting = createFinaleLighting(scene, key, rim, hemi);
 
@@ -241,7 +245,7 @@ export function createFinaleStage({
     audio.rev(time, speed);
     if (time > SCREECH_TIME && !screeched) {
       screeched = true;
-      gameBus.emit("audio:cue", { id: SCREECH_ID, volume: SCREECH_VOLUME, rate: SCREECH_RATE });
+      bus.emit("audio:cue", { id: SCREECH_ID, volume: SCREECH_VOLUME, rate: SCREECH_RATE });
     }
 
     smoke.emit(time, dt, z);
@@ -251,7 +255,7 @@ export function createFinaleStage({
       done = true;
       endCard.show();
       audio.cruise();
-      gameBus.emit("audio:cue", { id: JINGLE_ID, volume: JINGLE_VOLUME });
+      bus.emit("audio:cue", { id: JINGLE_ID, volume: JINGLE_VOLUME });
       onEnd?.();
     }
   }

@@ -1,4 +1,5 @@
 import type { AudioPort } from "../audio/audio";
+import type { EventBus } from "./events";
 import { createStrokeInput } from "../input/stroke-input";
 import type { ScreenPoint, StrokeInput } from "../input/stroke-input";
 import type { WashStage } from "../stages/wash/wash-stage";
@@ -14,6 +15,8 @@ export interface InputRouterOptions {
   activate(): void;
   /** Intro first-tap bookkeeping: screen point, or `null` after cancel. */
   firstTap(screen: ScreenPoint | null): void;
+  /** Event bus; defaults to the app-wide `gameBus`. */
+  bus?: EventBus;
 }
 
 export interface InputRouter {
@@ -29,9 +32,11 @@ export function createInputRouter({
   wash,
   activate,
   firstTap,
+  bus,
 }: InputRouterOptions): InputRouter {
   const stroke = createStrokeInput({
     canvas,
+    bus,
     canStart: () => flow.isWashing() || flow.state === "idle" || flow.state === "intro",
     onStart() {
       activate();

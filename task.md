@@ -15,7 +15,7 @@ the default, preserving all behavior.
 
 ## Checklist
 
-- [ ] **T8.12 — Inject event bus**
+- [x] **T8.12 — Inject event bus**
   - `src/stages/wash/wash-stage.ts`:
     - add `bus?: EventBus` to `WashStageOptions`;
     - `const bus = options.bus ?? gameBus`;

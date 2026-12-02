@@ -93,6 +93,7 @@ export async function createGameApp(
     idle: () => flow.state === "idle",
     strokeActive: () => input.stroke.active != null,
     strokeScreen: () => input.stroke.lastScreen ?? null,
+    bus,
   });
 
   const finale = createFinaleStage({
@@ -107,10 +108,12 @@ export async function createGameApp(
     audio,
     host: hud.root,
     onEnd: () => void flow.dispatch("launchDone"),
+    bus,
   });
 
   const tune = createTuneStage(hud.root, {
     install: (stage, variant) => hero.install(stage, variant),
+    bus,
   });
 
   const viewport = createViewport({
@@ -150,6 +153,7 @@ export async function createGameApp(
     audio,
     wash,
     activate,
+    bus,
     firstTap(screen) {
       firstTap = screen;
     },

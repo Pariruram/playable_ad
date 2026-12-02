@@ -1,5 +1,6 @@
 import { Vector3 } from "three";
 import { gameBus } from "../app/events";
+import type { EventBus } from "../app/events";
 
 /** Screen-space point in CSS pixels (origin top-left). No game state. */
 export type ScreenPoint = [number, number];
@@ -27,6 +28,8 @@ export interface StrokeInputOptions {
   onMove?: (points: ScreenPoint[]) => void;
   /** Stroke finished: `up` (final point emitted first), `cancel`, mouse `release`, or `blur`. */
   onEnd?: (end: StrokeEnd) => void;
+  /** Event bus; defaults to the app-wide `gameBus`. */
+  bus?: EventBus;
 }
 
 export interface StrokeInput {
@@ -46,6 +49,7 @@ export interface StrokeInput {
  */
 export function createStrokeInput(options: StrokeInputOptions): StrokeInput {
   const { canvas, canStart, onStart, onMove, onEnd } = options;
+  const bus = options.bus ?? gameBus;
 
   let active: number | null = null;
   let lastScreen: ScreenPoint | null = null;
@@ -55,7 +59,7 @@ export function createStrokeInput(options: StrokeInputOptions): StrokeInput {
   }
 
   function emitStroke(points: ScreenPoint[]): void {
-    gameBus.emit("input:stroke", { points: points.map(([x, y]) => new Vector3(x, y, 0)) });
+    bus.emit("input:stroke", { points: points.map(([x, y]) => new Vector3(x, y, 0)) });
     onMove?.(points);
   }
 
@@ -135,7 +139,7 @@ export function createStrokeInput(options: StrokeInputOptions): StrokeInput {
       if (lastScreen && (lastScreen[0] !== point[0] || lastScreen[1] !== point[1])) {
         push(point[0], point[1]);
       }
-      gameBus.emit("input:tap", { x: point[0], y: point[1] });
+      bus.emit("input:tap", { x: point[0], y: point[1] });
       finish("up", point);
     } else {
       finish("cancel", null);
