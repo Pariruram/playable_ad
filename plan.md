@@ -806,7 +806,8 @@ npm run check               # lint + typecheck + unit + build + audit
 - 2026-12-02: meter fidelity/performance correction: exact SVG artwork is serialized once to a
   background image (SVG removed from DOM); only the progress arc is Canvas2D, `%` text updates
   ≤10 Hz. No per-frame SVG/DOM writes. E2E targets `canvas[data-engine]` now that the meter has its
-  own canvas. Final Meta 1,801,885 B; Google ZIP 946,531 B; TikTok ZIP 946,646 B (audit 4/4).
+  own canvas. Tracker spawn animation moved to `.wm-scale`, so the tracker bbox stays fixed.
+  Final Meta 1,801,913 B; Google ZIP 946,552 B; TikTok ZIP 946,667 B (audit 4/4).
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.
