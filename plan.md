@@ -217,6 +217,11 @@ controllers; introduce a **global typed event bus**; extract shaders into `.glsl
 - Shaders extracted to `src/stages/wash/shaders/*.glsl`, imported with Vite `?raw`.
 - Audio/Foley is **out of scope**; do not touch `src/audio/` or audio presets.
 - Meta budget is not optimized in this stage; keep the current package size within +5 KB.
+- **Never trim or delete working code, features, assets or visuals just to hit the size number.**
+  The size budget is a *reporting guard*, not a permission slip: if growth exceeds +5 KB, or Meta
+  crosses 1.8 MB, stop, record the exact delta and cause, and ask the controller before touching
+  anything. Refactoring must be behavior-preserving and feature-preserving; no "fit the bundle"
+  removals, no dead-code drops of reachable features, no downgraded effects.
 - No new runtime dependencies. TypeScript types erase; no DI container, ECS or state library.
 - One task.md per item; one subagent per item; model `opencode/seaglass-alpha-free`.
 
@@ -370,7 +375,9 @@ dirt/clearcoat_fragment.glsl
 - `washer`, `finale`, `wash-fx`, `tune-panel` have view/controller/data separation.
 - Stages implement `Stage` and are testable with fake bus/ports; no direct DOM IDs outside views.
 - `npm run check`, `npm run build`, `npm run test:e2e` green; full flow visually equivalent.
-- Size guard: JS/Meta growth ≤5 KB versus Stage 8 baseline; otherwise stop and review.
+- Size guard: JS/Meta growth ≤5 KB versus Stage 8 baseline; otherwise stop and report — but
+  **never** trim working code, features or visuals to fit. Over-budget is a review item, not a
+  reason to delete anything.
 - Unit tests: event bus (`on/once/off/clear`), FSM, stage contracts, camera director.
 - `docs/stage-8-verification.md`; `tasks/phase-8.md`; plan change log updated.
 
@@ -427,7 +434,7 @@ Universal rules: no external requests (except network SDKs), no localStorage/coo
 | 5. Build + audit | `build-ad.mjs`, `audit-playable.mjs`, single/zip variants, TikTok config, ZIP | One command per network; audit fails on regressions |
 | 6. Tests + docs | Vitest, Playwright, ESLint, Prettier, README, CI script | `npm run check` green; README explains build/QA |
 | 7. Final QA | Device/network preview checklist; perf/size report; final commit | Checklist signed; all budgets met |
-| 8. Architecture refactor | Typed event bus; shader extraction; stage/controller/view split; thin `app.ts` | `app.ts` <150 lines; shaders in `.glsl`; full flow + E2E green; size delta ≤5 KB |
+| 8. Architecture refactor | Typed event bus; shader extraction; stage/controller/view split; thin `app.ts` | `app.ts` <150 lines; shaders in `.glsl`; full flow + E2E green; size delta reported (no feature trimming) |
 
 Detailed per-stage tasks live in `task.md` while the stage is active, and are archived under `tasks/phase-<n>.md` when complete.
 
