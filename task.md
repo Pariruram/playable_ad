@@ -24,7 +24,7 @@ and skips MRAID because `CTA_URL` is TBD. Audit is 4/4.
   - Acceptance: all commands exit 0; no stale network artifacts.
   - Commit: `docs: record final automated qa`
 
-- [ ] **T7.2 — Manual QA checklist authored**
+- [x] **T7.2 — Manual QA checklist authored**
   - `docs/qa-checklist.md`: devices (iPhone SE/11/14, Pixel 4a/6a, Samsung mid, low-end Android),
     in-app WebViews (Facebook/Instagram/TikTok/Google), network preview tools (Google Ad Preview,
     Meta Playable Preview, TikTok Ads Manager, Unity Ad Testing, AppLovin Playable Preview), and
