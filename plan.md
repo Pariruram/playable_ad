@@ -620,3 +620,8 @@ npm run check               # lint + typecheck + unit + build + audit
   Checks green, E2E full tune flow. Size: JS +852 B, Meta +852 B in this item (cumulative
   ≈+5.91 kB / +5,901 B vs Stage-8 baseline). Guard exceeded cumulatively; **nothing trimmed**;
   final decision deferred to T8.9.
+- 2026-12-02: T8.5 `ab44f09`: `finale.ts` 320-line mix split into `finale-stage`, `smoke`,
+  `end-card-view`, `lighting`; `night-road` gained `dispose`/`reset`; CTA routed via `finale:cta`
+  (once); `TIMING.finale` replaces hard-coded `3.86`; scene/lights/`camera.far` restored on dispose.
+  Checks green, E2E full night scene + end card + CTA once. Size: Meta +2,195 B this item
+  (1,780,860 B total, still ≤1.8 MB). Cumulative delta reported at T8.9; nothing trimmed.
