@@ -17,6 +17,7 @@ import {
 } from "three";
 import type { BufferGeometry, Material, Texture } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { WebGLRenderer } from "three";
 
 interface Bead {
@@ -251,12 +252,79 @@ export function createWasher(environment: Texture | null): Washer {
     return { o: object, born: -Infinity, x: 0, y: 0, z: 0, size: 0 };
   });
 
+  // T4.8: merge static pieces inside `gun` by material + attribute signature to shorten the draw list.
+  // `root`, `tilt`, `gun`, `nozzle` and the animated `beads` (scene children) are untouched; materials stay shared.
+  mergeStaticGunMeshes();
+
   const point = new Vector3();
   let width = 0;
   let height = 0;
   let nextDrip = 0;
   let slot = 0;
   let drops = 0;
+
+  function mergeStaticGunMeshes(): void {
+    const staticMeshes = gun.children.filter((child): child is Mesh => child instanceof Mesh);
+    const bags = new Map<string, { material: Material; list: BufferGeometry[] }>();
+    for (const object of staticMeshes) {
+      const { material } = object;
+      if (Array.isArray(material)) {
+        continue; // never merge multi-material pieces; leave them untouched
+      }
+      // Bake each piece's local transform into a copy; children are direct children of `gun`.
+      object.updateMatrix();
+      const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone();
+      geometry.applyMatrix4(object.matrix);
+      const key = `${material.uuid}|${attributeSignature(geometry)}`;
+      const bag = bags.get(key);
+      if (bag) {
+        bag.list.push(geometry);
+      } else {
+        bags.set(key, { material, list: [geometry] });
+      }
+    }
+    // Merge everything first; only mutate the scene if every bag merges cleanly.
+    const merged: Array<{ mesh: Mesh; sources: BufferGeometry[] }> = [];
+    for (const { material, list } of bags.values()) {
+      const geometry = mergeGeometries(list, false);
+      if (!geometry) {
+        for (const source of list) {
+          source.dispose();
+        }
+        for (const entry of merged) {
+          entry.mesh.geometry.dispose();
+          for (const source of entry.sources) {
+            source.dispose();
+          }
+        }
+        throw new Error("washer: mergeGeometries failed (mismatched attributes); refusing to drop pieces");
+      }
+      merged.push({ mesh: new Mesh(geometry, material), sources: list });
+    }
+    for (const object of staticMeshes) {
+      if (Array.isArray(object.material)) {
+        continue;
+      }
+      gun.remove(object);
+      object.geometry.dispose(); // dispose original geometries after merge
+    }
+    for (const { mesh, sources } of merged) {
+      gun.add(mesh);
+      for (const source of sources) {
+        source.dispose(); // dispose per-piece copies
+      }
+    }
+  }
+
+  function attributeSignature(geometry: BufferGeometry): string {
+    return Object.keys(geometry.attributes)
+      .sort()
+      .map((name) => {
+        const attribute = geometry.attributes[name];
+        return `${name}:${attribute ? attribute.itemSize : 0}:${attribute?.normalized ? 1 : 0}`;
+      })
+      .join(",");
+  }
 
   function place(w: number, h: number, x: number, y: number, angle: number, scale: number, pitch: number): [number, number] {
     if (w !== width || h !== height) {

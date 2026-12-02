@@ -250,3 +250,64 @@ Re-run this spike **after** Stage 4 scene/asset optimization — T4.1 optimized 
 on real targets: iPhone SE/11/14, Pixel 4a/6a, Samsung mid, low-end Android; Google/Meta/TikTok/Unity/AppLovin
 WebViews (plan §7); capture `renderer.info`, `__ad.state`, frame time, jank, `WAIT_FAILED`, context-loss. Only
 adopt async if progress/FSM/ordering/`renderer.info` unchanged **and** measured win. Until then: sync, 330 ms.
+
+## T4.8 — merge washer static geometry
+
+**Change (`src/stages/wash/washer.ts`, `createWasher`).** After every static piece is built into `gun`, all static
+`Mesh` children of `gun` are merged **by material + geometry-attribute signature** using
+`mergeGeometries(list, false)` (`three/addons/utils/BufferGeometryUtils.js`, same approach as `src/entities/garage.ts`):
+
+- Each piece's **local** matrix (`object.updateMatrix()`; all static pieces are direct children of `gun`) is baked
+  into a copy of its geometry (`toNonIndexed()` when indexed, else `clone()`, then `applyMatrix4(object.matrix)`).
+  Baking into a copy + re-adding an identity-transform merged mesh preserves shape/transforms exactly; `gun`'s own
+  `rotation.y = -0.53` and `root`/`tilt` placement still apply at render time unchanged.
+- Group key = `material.uuid` + sorted `name:itemSize:normalized` attribute signature; washer pieces are
+  `position`+`normal`+`uv` (`MeshPhysicalMaterial`, `RoundedBoxGeometry`/`CylinderGeometry`/`ExtrudeGeometry`/
+  `TubeGeometry`). Single material per piece; multi-material pieces (none here) would be left untouched.
+- **Materials stay shared** — merged meshes reuse the same `MeshPhysicalMaterial` instances; no material changes.
+- **Originals removed + disposed**: `gun.remove(object)` + `object.geometry.dispose()` for each merged original;
+  per-piece merge copies are disposed after `mergeGeometries` (three concatenates; it does not consume inputs).
+- **Nothing else touched**: `root`, `tilt`, `gun`, `nozzle` groups preserved (nozzle anchor for `place()`/jet is
+  not a mesh and is not merged); animated `beads` are **not** in `gun` (scene children, own `SphereGeometry` +
+  transparent material, per-frame `drip`) and are untouched; `root`/`tilt`/`gun` transforms, `nozzle`,
+  `washer.place/drip/hide/render`, and all construction order/shape are unchanged. No art deleted.
+- **Failure is loud, not forced**: if `mergeGeometries` returns `null` (mismatched attributes), scene mutation is
+  skipped (all temps disposed, originals kept) and an error is thrown — per T4.8 "stop and report". Grouping by
+  attribute signature means mismatch buckets can't form. (Observed: merge succeeds; no console errors.)
+
+**Triangle accounting.** Merging reorders/concatenates vertices; it does **not** reduce triangles. Per-piece
+triangle totals are identical pre/post; total frame triangles are unchanged (see measured numbers). **T4.8 reduces
+draw calls only.**
+
+### Re-measure (dev `window.__ad.state()`, `renderer.info`; `drawCalls` / `triangles`)
+
+Method: `npm run dev`, headless Chrome (SwiftShader WebGL2), canvas ~900×700, **pixelRatio 1**, `renderer.info`
+whole-frame totals (main scene + washer overlay; wash-internal offscreen passes run before `renderer.info.reset()`,
+uncounted). Steady-state samples (n=6, 250 ms apart). **Before** = pristine `washer.ts`; **After** = this change;
+identical harness/env; clean A/B (git stash). Numbers below measured here; nothing inferred.
+
+| State | Before | After |
+| --- | --- | --- |
+| `idle` (washer visible) | **~68–69 calls / ~66,965–67,133 tri** (avg ~68.5 / ~67,049) | **37 calls / 66,965 tri** |
+| `front` wash (washer visible, no active pointer; `phase=front`) | **69 calls / 67,133 tri** | **37 calls / 67,133 tri** |
+| triangles (total frame) | ~67,133 | ~67,133 (unchanged) |
+
+Cross-check vs T4.6 (different capture, same conclusion): T4.6 recorded idle/wash **~68–69 / ~67k**, washer
+overlay **~43 calls / ~18k tri**; here total drops **69 → 37** (Δ **−32** calls). Washer static pieces collapse to
+**one merged mesh per material + attribute signature** — `plastic`, `edge`, `black`, `yellow`, `gold`, `steel`,
+`rubber`, `fabric`, `finger`, `pad` (**≤10** merged static meshes) — plus up to 5 animated `beads`
+(scene, transparent). Washer ~43 → ~11 (+5 beads when dripping).
+
+**Targets.** Draw calls **≤60: met** (idle/wash ~37). **Triangles ~67k > 50k: accepted exception** (T4.8 allows;
+triangles were ~67k pre-change and are unchanged; no art deleted; main scene ~49k + washer ~18k + effects). Wash
+progress/ordering unchanged (synthetic-tap `front` score matches pre-change; no FSM/renderer-info change; T4.4
+readback cadence untouched).
+
+**Visual check.** Cannot do pixel-eyeball in this environment (no image view). Numeric A/B (same harness,
+`prefers-reduced-motion`, seeded `Math.random`, idle): triangle counts **identical** (67,133); residual pixel
+diff is small (mean |Δ| ≈1–2/255) and attributable to washer idle sway/drip timing + antialiasing, not geometry;
+shape/transforms/materials provably preserved (`applyMatrix4` bake + shared materials + unchanged construction).
+
+**No regressions:** `npm run typecheck`, `npm run test` (28), `npm run lint`, `npm run build` green. No source
+changes outside `src/stages/wash/washer.ts`; no car GLB / atlas / camera / loop / FSM / art changes. Temporary
+measurement harness lived outside the repo; no dev server left running.

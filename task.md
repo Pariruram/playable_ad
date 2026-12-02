@@ -99,7 +99,7 @@ Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B
   - Acceptance: no NaN body vertices; wash flow unchanged; typecheck/test/lint/build.
   - Commit: `fix(car): restore damage through attribute API`
 
-- [ ] **T4.8 — Merge washer static geometry**
+- [x] **T4.8 — Merge washer static geometry**
   - T4.6 measured the washer viewmodel overlay at ~43 draw calls / ~18k triangles.
   - Merge static meshes inside `gun` by material (same approach as `garage.ts`), preserving `root`,
     `tilt`, `gun`, nozzle and animated beads. Do not change the look.
