@@ -1,0 +1,1 @@
+varying vec3 vLocalPos; void main(){vLocalPos=position;gl_Position=vec4(uv*2.-1.,0.,1.);}

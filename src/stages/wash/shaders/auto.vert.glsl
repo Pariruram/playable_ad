@@ -1,0 +1,1 @@
+uniform mat4 clipFromLocal;varying vec4 inView;void main(){inView=clipFromLocal*vec4(position,1.);gl_Position=vec4(uv*2.-1.,0.,1.);}

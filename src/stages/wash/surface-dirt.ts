@@ -40,14 +40,22 @@ import type {
 import type { WebGLRenderer } from "three";
 import { buildAtlas } from "./atlas";
 import type { Atlas } from "./atlas";
+import screenVert from "./shaders/screen.vert.glsl?raw";
+import packSource from "./shaders/pack.glsl?raw";
+import brushVert from "./shaders/brush.vert.glsl?raw";
+import brushFrag from "./shaders/brush.frag.glsl?raw";
+import reduceFrag from "./shaders/reduce.frag.glsl?raw";
+import probeFrag from "./shaders/probe.frag.glsl?raw";
+import dirtVertexPrefix from "./shaders/dirt/vertex_prefix.glsl?raw";
+import dirtBeginVertex from "./shaders/dirt/begin_vertex.glsl?raw";
+import dirtFragmentPrefix from "./shaders/dirt/fragment_prefix.glsl?raw";
+import dirtColorFragment from "./shaders/dirt/color_fragment.glsl?raw";
+import dirtRoughnessFragment from "./shaders/dirt/roughness_fragment.glsl?raw";
+import dirtMetalnessFragment from "./shaders/dirt/metalness_fragment.glsl?raw";
+import dirtClearcoatFragment from "./shaders/dirt/clearcoat_fragment.glsl?raw";
 
 const BATCH = 16;
 const SMALL = 64;
-const SCREEN_VERTEX = "void main(){gl_Position=vec4(position.xy,0.,1.);}";
-const PACK_16 = `
-vec2 pack16(float x){float q=floor(clamp(x,0.,1.)*65535.+.5);return vec2(floor(q/256.),mod(q,256.))/255.;}
-float unpack16(vec2 x){return dot(x,vec2(65280.,255.))/65535.;}
-`;
 
 function target(
   size: number,
@@ -225,10 +233,9 @@ export function createSurfaceDirt({
       uBrushRadius: { value: 0.42 },
       uBrushHardness: { value: 0.63 },
     },
-    vertexShader: `varying vec3 vLocalPos; void main(){vLocalPos=position;gl_Position=vec4(uv*2.-1.,0.,1.);}`,
-    fragmentShader: `uniform vec3 uHitPoint[${BATCH}];uniform int uBrushCount;uniform float uBrushRadius,uBrushHardness;varying vec3 vLocalPos;
-    void main(){float d=1.e5;for(int i=0;i<${BATCH};i++){if(i>=uBrushCount)break;d=min(d,distance(vLocalPos,uHitPoint[i]));}if(d>=uBrushRadius)discard;
-    float m=smoothstep(uBrushRadius*uBrushHardness,uBrushRadius,d);gl_FragColor=vec4(m,0.,0.,1.);}`,
+    defines: { BATCH: 16 },
+    vertexShader: brushVert,
+    fragmentShader: brushFrag,
     side: DoubleSide,
     depthTest: false,
     depthWrite: false,
@@ -254,14 +261,11 @@ export function createSurfaceDirt({
   const sampleScene = new Scene();
   sampleScene.add(sampleMesh);
 
-  const factor = size / SMALL;
   const reduce = new ShaderMaterial({
     uniforms: { mask: { value: targetMask.texture }, coverage: { value: atlas.coverage } },
-    vertexShader: SCREEN_VERTEX,
-    fragmentShader: `uniform sampler2D mask,coverage;${PACK_16}
-    void main(){vec2 origin=floor(gl_FragCoord.xy)*${factor}.;float total=0.,dirty=0.;
-    for(int j=0;j<${factor};j++)for(int i=0;i<${factor};i++){vec2 uv=(origin+vec2(float(i),float(j))+.5)/${size}.;float w=unpack16(texture2D(coverage,uv).rg);total+=w;dirty+=w*texture2D(mask,uv).r;}
-    gl_FragColor=vec4(pack16(total/${factor * factor}.),pack16(dirty/${factor * factor}.));}`,
+    defines: { FACTOR: size / SMALL, SIZE: size },
+    vertexShader: screenVert,
+    fragmentShader: packSource + reduceFrag,
     blending: NoBlending,
     depthTest: false,
     depthWrite: false,
@@ -269,9 +273,8 @@ export function createSurfaceDirt({
   });
   const probe = new ShaderMaterial({
     uniforms: { mask: { value: targetMask.texture }, point: { value: new Vector2() } },
-    vertexShader: SCREEN_VERTEX,
-    fragmentShader:
-      "uniform sampler2D mask;uniform vec2 point;void main(){gl_FragColor=vec4(texture2D(mask,point).rrr,1.);}",
+    vertexShader: screenVert,
+    fragmentShader: probeFrag,
     blending: NoBlending,
     depthTest: false,
     depthWrite: false,
@@ -288,38 +291,14 @@ export function createSurfaceDirt({
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, params);
     shader.vertexShader =
-      `attribute vec2 ${uvName};varying vec3 vDirtLocal,vDirtNormal;varying vec2 vDirtUV;\n` +
-      shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>\n vDirtLocal=position;vDirtNormal=normal;vDirtUV=${uvName};`,
-      );
+      dirtVertexPrefix + shader.vertexShader.replace("#include <begin_vertex>", dirtBeginVertex);
     shader.fragmentShader =
-      `uniform sampler2D uDirtMap,uGrungeMap,uMaskMap;uniform float uDirtRoughness;varying vec3 vDirtLocal,vDirtNormal;varying vec2 vDirtUV;
-       vec3 triplanar(sampler2D map,vec3 p,vec3 w){return texture2D(map,p.zy).rgb*w.x+texture2D(map,p.xz).rgb*w.y+texture2D(map,p.xy).rgb*w.z;}
-      ` +
+      dirtFragmentPrefix +
       shader.fragmentShader
-        .replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
-           vec3 dw=pow(abs(normalize(vDirtNormal)),vec3(5.));dw/=max(dot(dw,vec3(1.)),1.e-6);
-           float wet=texture2D(uMaskMap,vDirtUV).r;
-           float grain=triplanar(uGrungeMap,vDirtLocal*1.43,dw).r;
-           float dirt=smoothstep(.10,.49,wet*mix(.46,1.0,grain));
-           vec3 dirtColor=triplanar(uDirtMap,vDirtLocal*.9,dw)*mix(.75,1.35,grain);
-           diffuseColor.rgb=mix(diffuseColor.rgb,dirtColor,dirt);`,
-        )
-        .replace(
-          "#include <roughnessmap_fragment>",
-          "#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,uDirtRoughness,dirt);",
-        )
-        .replace(
-          "#include <metalnessmap_fragment>",
-          "#include <metalnessmap_fragment>\n metalnessFactor*=1.-dirt;",
-        )
-        .replace(
-          "#include <lights_physical_fragment>",
-          "#include <lights_physical_fragment>\n #ifdef USE_CLEARCOAT\n material.clearcoat*=1.-dirt;\n #endif",
-        );
+        .replace("#include <color_fragment>", dirtColorFragment)
+        .replace("#include <roughnessmap_fragment>", dirtRoughnessFragment)
+        .replace("#include <metalnessmap_fragment>", dirtMetalnessFragment)
+        .replace("#include <lights_physical_fragment>", dirtClearcoatFragment);
   };
   material.customProgramCacheKey = () => "surface-dirt-webgl-v1";
   mesh.material = material;

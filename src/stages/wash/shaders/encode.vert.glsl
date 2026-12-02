@@ -1,0 +1,1 @@
+attribute vec2 dirtAtlasUV;varying vec2 atlasUV; void main(){atlasUV=dirtAtlasUV;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}

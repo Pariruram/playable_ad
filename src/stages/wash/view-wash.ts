@@ -18,6 +18,10 @@ import {
 } from "three";
 import type { Object3D, PerspectiveCamera, WebGLRenderer } from "three";
 import type { SurfaceDirt } from "./surface-dirt";
+import encodeVert from "./shaders/encode.vert.glsl?raw";
+import encodeFrag from "./shaders/encode.frag.glsl?raw";
+import autoVert from "./shaders/auto.vert.glsl?raw";
+import autoFrag from "./shaders/auto.frag.glsl?raw";
 
 // Score projected *visible* body pixels. Fixed camera during each stage makes coverage stable.
 // The same depth pass is used to clear only visible atlas pixels at the first checkpoint.
@@ -47,8 +51,8 @@ export function createViewWash(
     side: DoubleSide,
     forceSinglePass: true,
     toneMapped: false,
-    vertexShader: `attribute vec2 dirtAtlasUV;varying vec2 atlasUV; void main(){atlasUV=dirtAtlasUV;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader: `uniform sampler2D mask;varying vec2 atlasUV;void main(){gl_FragColor=vec4(texture2D(mask,atlasUV).r,1.,0.,1.);}`,
+    vertexShader: encodeVert,
+    fragmentShader: encodeFrag,
   });
 
   const block = new MeshBasicMaterial({ color: 0x000000, toneMapped: false });
@@ -80,13 +84,9 @@ export function createViewWash(
       viewMask: { value: view.texture },
       viewDepth: { value: view.depthTexture },
     },
-    vertexShader: `uniform mat4 clipFromLocal;varying vec4 inView;void main(){inView=clipFromLocal*vec4(position,1.);gl_Position=vec4(uv*2.-1.,0.,1.);}`,
-    fragmentShader: `uniform sampler2D viewMask,viewDepth;uniform vec2 nearFar;varying vec4 inView;
-     float viewDistance(float d){return nearFar.x*nearFar.y/(nearFar.y-(nearFar.y-nearFar.x)*d);}
-     void main(){vec3 p=(inView.xyz/inView.w)*.5+.5;if(inView.w<=0.||any(lessThan(p.xy,vec2(0.)))||any(greaterThan(p.xy,vec2(1.)))) discard;
-      bool visible=false;for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 q=clamp(p.xy+vec2(float(i),float(j))/${n}.,vec2(0.),vec2(1.));
-        float depth=viewDistance(texture2D(viewDepth,q).x); if(texture2D(viewMask,q).g>.5&&abs(depth-inView.w)<.115)visible=true;}
-      if(!visible)discard;gl_FragColor=vec4(0.,0.,0.,1.);}`,
+    defines: { N: 144 },
+    vertexShader: autoVert,
+    fragmentShader: autoFrag,
     side: DoubleSide,
     forceSinglePass: true,
     depthTest: false,

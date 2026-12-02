@@ -1,0 +1,1 @@
+uniform sampler2D mask;varying vec2 atlasUV;void main(){gl_FragColor=vec4(texture2D(mask,atlasUV).r,1.,0.,1.);}

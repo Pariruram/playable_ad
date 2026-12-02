@@ -16,7 +16,7 @@ Target directory: `src/stages/wash/shaders/`.
 
 ## Checklist
 
-- [ ] **T8.1 — Shader extraction**
+- [x] **T8.1 — Shader extraction**
   - Create:
     - `pack.glsl`
     - `screen.vert.glsl` (shared fullscreen vertex for reduce/probe; avoids duplicating `SCREEN_VERTEX`)

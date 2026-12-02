@@ -1,0 +1,1 @@
+uniform sampler2D mask;uniform vec2 point;void main(){gl_FragColor=vec4(texture2D(mask,point).rrr,1.);}
