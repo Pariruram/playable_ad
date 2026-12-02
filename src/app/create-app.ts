@@ -5,6 +5,7 @@ import { createAdBridge } from "../ad/bridge";
 import { createAudio } from "../audio/audio";
 import { CameraDirector } from "../camera/director";
 import { createFlow } from "../core/fsm";
+import { isTouchDevice } from "../core/device";
 import { createRenderer } from "../core/renderer";
 import { createHero } from "../entities/car";
 import { makeGarage } from "../entities/garage";
@@ -39,10 +40,14 @@ export async function createApp(): Promise<App> {
   key.position.set(-3, 7, -6);
   const rim = new DirectionalLight("#5edcff", 2.6);
   rim.position.set(4, 2, 4);
-  scene.add(hemi, key, rim);
+  const touch = isTouchDevice();
+  scene.add(hemi, key);
+  if (!touch) {
+    scene.add(rim);
+  }
 
   const director = new CameraDirector();
-  const garage = makeGarage(scene);
+  const garage = makeGarage(scene, { lights: !touch });
   const hero = await createHero(scene);
   const audio = createAudio();
   // Adapter selected at compile time via `__AD_NETWORK__`; CTA URL stays a runtime input.

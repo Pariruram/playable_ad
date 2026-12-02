@@ -20,7 +20,12 @@ export interface Garage {
   open(t: number): void;
 }
 
-export function makeGarage(scene: Scene): Garage {
+export interface GarageOptions {
+  /** Add the four dynamic tool/work PointLights (disable on the touch quality profile). */
+  lights?: boolean;
+}
+
+export function makeGarage(scene: Scene, options: GarageOptions = {}): Garage {
   const set = group(scene);
   const fixed = group(set);
   const gate = group(set, 0, 0, -13.2);
@@ -289,6 +294,9 @@ export function makeGarage(scene: Scene): Garage {
     [-4.75, 4.1, -4.8, "#46dcff", 55],
   ];
   for (const [x, y, z, color, intensity] of environment) {
+    if (options.lights === false) {
+      break;
+    }
     const light = new PointLight(color, intensity, 11, 2);
     light.position.set(x, y, z);
     set.add(light);

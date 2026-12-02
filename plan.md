@@ -443,6 +443,9 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
 - **No black frames**: window/quality resizes are applied at the next frame boundary before drawing;
   quality resizes only when the effective pixel ratio changes. A screencast probe (197 frames during
   wash + a manual viewport resize) found no dark frame (min average luminance 98/255).
+- **Touch lighting**: on touch the scene keeps one directional key + hemisphere + env map; the cyan
+  rim and the four garage PointLights are skipped (emissive fixtures/glow pools remain). Desktop
+  lighting is unchanged.
 
 ### Evidence
 
@@ -750,6 +753,9 @@ npm run check               # lint + typecheck + unit + build + audit
   no `mix-blend-mode`/glint drop-shadow compositing; window/quality resizes deferred to the frame
   boundary. 197-frame screencast during wash + manual resize: no dark frame (min luminance 98).
   Final Meta 1,796,452 B; Google ZIP 944,486 B; TikTok ZIP 944,609 B. Checks/E2E green.
+- 2026-12-02: T9.0 follow-up 2: touch lighting drops the cyan rim and all four garage PointLights
+  (key + hemisphere + env remain; emissive fixtures/glows stay). Touch screenshot keeps the car and
+  garage readable. Final Meta 1,796,513 B; Google ZIP 944,541 B; TikTok ZIP 944,664 B.
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.
