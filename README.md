@@ -105,10 +105,10 @@ Measured outputs of `npm run build:all` (`dist/`, gitignored; byte sizes, not kB
 
 | Artifact | Size |
 | --- | --- |
-| Meta single HTML `dist/ad/meta/index.html` | **1,791,195 B** (≤1.8 MB) |
-| Google ZIP `dist/ad/google.zip` (1 file `index.html`) | **942,832 B** |
-| TikTok ZIP `dist/ad/tiktok.zip` (`index.html` + `config.json`, `Playable_orientation=0`) | **942,946 B** |
-| preview single HTML `dist/ad/preview/index.html` | **1,848,790 B** (QA only, not a network submission) |
+| Meta single HTML `dist/ad/meta/index.html` | **1,797,870 B** (≤1.8 MB) |
+| Google ZIP `dist/ad/google.zip` (1 file `index.html`) | **945,064 B** |
+| TikTok ZIP `dist/ad/tiktok.zip` (`index.html` + `config.json`, `Playable_orientation=0`) | **945,181 B** |
+| preview single HTML `dist/ad/preview/index.html` | **1,855,465 B** (QA only, not a network submission) |
 
 **MRAID (Unity / AppLovin) is skipped until `CTA_URL` is provided.** With no CTA, `npm run build:all` prints
 `[unity] SKIPPED (MRAID)` / `[applovin] SKIPPED (MRAID)`; no MRAID artifact is produced in this record. Full audit

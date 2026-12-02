@@ -133,3 +133,11 @@
     top: max(env(safe-area-inset-top), 1vh);
   }
 }
+
+.wm-dash {
+  transition: stroke-dasharray 420ms linear;
+}
+
+#wm-splash {
+  transition: transform 420ms linear;
+}
