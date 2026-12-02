@@ -1,5 +1,5 @@
 import { CylinderGeometry, MathUtils, Mesh, MeshPhysicalMaterial, TorusGeometry, Vector3 } from "three";
-import type { BufferAttribute, Group, Material, Scene } from "three";
+import type { Group, Material, Scene } from "three";
 import { loadCarModel } from "../core/assets";
 import { box, group, material, mesh } from "./primitives";
 
@@ -62,14 +62,21 @@ export async function createHero(scene: Scene): Promise<Hero> {
   }
 
   // Subtle impact damage in the dirty state, restored without changing topology or UVs.
-  const vertices = body.geometry.attributes.position as BufferAttribute;
-  const clean = Float32Array.from(vertices.array as ArrayLike<number>);
-  const damaged = new Float32Array(clean);
-  for (let index = 0; index < vertices.count; index++) {
+  // Read/write through the attribute API so this works for BufferAttribute and
+  // InterleavedBufferAttribute (the optimized GLB interleaves body attributes, stride 7);
+  // never touch `vertices.array` directly.
+  const vertices = body.geometry.attributes.position;
+  const count = vertices.count;
+  const clean = new Float32Array(count * 3);
+  const damaged = new Float32Array(count * 3);
+  for (let index = 0; index < count; index++) {
     const at = index * 3;
-    const x = clean[at];
-    const y = clean[at + 1];
-    const z = clean[at + 2];
+    const x = vertices.getX(index);
+    const y = vertices.getY(index);
+    const z = vertices.getZ(index);
+    clean[at] = x;
+    clean[at + 1] = y;
+    clean[at + 2] = z;
     const hood = Math.exp(-(((x - 0.43) / 0.28) ** 2 + ((y - 0.91) / 0.24) ** 2 + ((z + 1.44) / 0.37) ** 2));
     const fender = Math.exp(-(((x - 0.95) / 0.29) ** 2 + ((y - 0.77) / 0.22) ** 2 + ((z + 1.27) / 0.29) ** 2));
     damaged[at] = x - 0.168 * fender;
@@ -78,8 +85,14 @@ export async function createHero(scene: Scene): Promise<Hero> {
   }
 
   function restore(t: number): void {
-    for (let index = 0; index < clean.length; index++) {
-      vertices.array[index] = MathUtils.lerp(damaged[index], clean[index], t);
+    for (let index = 0; index < count; index++) {
+      const at = index * 3;
+      vertices.setXYZ(
+        index,
+        MathUtils.lerp(damaged[at], clean[at], t),
+        MathUtils.lerp(damaged[at + 1], clean[at + 1], t),
+        MathUtils.lerp(damaged[at + 2], clean[at + 2], t),
+      );
     }
     vertices.needsUpdate = true;
   }

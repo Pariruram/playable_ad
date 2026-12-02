@@ -91,7 +91,7 @@ Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B
     `body` `position` (41 non-finite verts) → ~119 NaN triangles in runtime `atlas.unwrap` → NaN
     `boundingSphere`. Pre-existing; verified empirically (Node/Vitest + renderer source); not silenced.
 
-- [ ] **T4.7 — Fix car damage for interleaved/quantized attributes**
+- [x] **T4.7 — Fix car damage for interleaved/quantized attributes**
   - Rewrite `createHero` clean/damaged/restore using `getX/getY/getZ` + `setXYZ`, so it works for both
     `BufferAttribute` and `InterleavedBufferAttribute`; never write the raw interleaved array.
   - Add finite-value assertions to `tests/unit/model.test.ts` after `createHero`: body position,

@@ -32,10 +32,11 @@
 import { readFileSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Mesh, Scene } from "three";
+import { Mesh, Scene, Texture } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { createHero } from "../../src/entities/car";
 import { clearCarModelCache } from "../../src/core/assets";
+import { buildAtlas } from "../../src/stages/wash/atlas";
 
 const GLB_PATH = fileURLToPath(new URL("../../public/models/coupe-game.glb", import.meta.url));
 
@@ -193,6 +194,36 @@ function hasMeshopt(): boolean {
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+/** Minimal shape shared by BufferAttribute and InterleavedBufferAttribute for reading components. */
+interface ReadableAttribute {
+  count: number;
+  itemSize: number;
+  getComponent(index: number, component: number): number;
+}
+
+/** Assert every component of every element is a real finite number (no NaN, no ±Infinity). */
+function expectAttributeFinite(attr: ReadableAttribute, label: string): void {
+  expect(attr.count, `${label} count`).toBeGreaterThan(0);
+  for (let index = 0; index < attr.count; index++) {
+    for (let component = 0; component < attr.itemSize; component++) {
+      const value = attr.getComponent(index, component);
+      expect(Number.isNaN(value), `${label}[${index}].${component} is NaN`).toBe(false);
+      expect(Number.isFinite(value), `${label}[${index}].${component} = ${value}`).toBe(true);
+    }
+  }
+}
+
+/** Stub Node DOM hooks + feed the GLB as embedded base64; no fetch/network, no real DOM. */
+function stubNodeHeroDom(): void {
+  stubNodeImageLoading();
+  vi.stubGlobal("document", {
+    getElementById: (id: string) =>
+      id === "ad-car-data" ? { textContent: glb.toString("base64") } : null,
+    baseURI: "http://localhost/",
+  });
+  clearCarModelCache();
 }
 
 // --- Node DOM stubs for the runtime load check ----------------------------------
@@ -374,6 +405,37 @@ describe("coupe-game.glb — runtime GLTFLoader (Node, no browser)", () => {
       expect(wheel.center.toArray().every(isFiniteNumber)).toBe(true);
       expect(isFiniteNumber(wheel.radius)).toBe(true);
       expect(isFiniteNumber(wheel.outerX)).toBe(true);
+    }
+  });
+
+  // T4.7 — createHero restores damage through the attribute API (works for
+  // BufferAttribute + InterleavedBufferAttribute); no corrupted/non-finite verts.
+  it("createHero leaves every body position/normal/uv1 component finite (no NaN/Infinity)", async () => {
+    stubNodeHeroDom();
+
+    const hero = await createHero(new Scene());
+    const geometry = hero.body.geometry;
+
+    expectAttributeFinite(geometry.getAttribute("position"), "body.position");
+    expectAttributeFinite(geometry.getAttribute("normal"), "body.normal");
+    expectAttributeFinite(geometry.getAttribute("uv1"), "body.uv1");
+  });
+
+  // T4.7 — no NaN vertices reach the wash atlas (the original boundingSphere NaN
+  // source). `atlas.unwrap` is produced by the exported `buildAtlas`; no public
+  // API change is needed to inspect it.
+  it("createHero + buildAtlas produce no NaN atlas.unwrap vertices", async () => {
+    stubNodeHeroDom();
+
+    const hero = await createHero(new Scene());
+    const { unwrap } = buildAtlas(hero.body.geometry, "uv1", 512, new Texture(), 1.4, true);
+
+    const positions = unwrap.getAttribute("position");
+    expect(positions.count).toBeGreaterThan(0);
+    for (let index = 0; index < positions.array.length; index++) {
+      const value = positions.array[index];
+      expect(Number.isNaN(value), `atlas.unwrap[${index}] is NaN`).toBe(false);
+      expect(Number.isFinite(value), `atlas.unwrap[${index}] = ${value}`).toBe(true);
     }
   });
 });
