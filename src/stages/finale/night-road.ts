@@ -19,6 +19,7 @@ const CHUNK = 234;
 
 export interface NightRoad {
   advance(distance: number, z: number): void;
+  setVisible(visible: boolean): void;
 }
 
 export function nightRoad(scene: Scene): NightRoad {
@@ -159,12 +160,28 @@ export function nightRoad(scene: Scene): NightRoad {
   const light = new PointLight("#41a8ff", 34, 11, 2);
   scene.add(light);
 
+  let visible = true;
+  let behindReady = false;
+
+  function applyVisibility(): void {
+    road.visible = visible;
+    stars.visible = visible;
+    ahead.visible = visible;
+    behind.visible = visible && behindReady;
+    light.visible = visible;
+  }
+
   return {
     advance(distance, z) {
-      behind.visible = distance >= CHUNK;
+      behindReady = distance >= CHUNK;
+      behind.visible = visible && behindReady;
       stars.position.z = z;
       light.position.set(-4.2, 4.5, z - 3);
       light.intensity = distance < 10 ? 0 : 34 + 20 * Math.cos((distance * 2 * Math.PI) / 13);
+    },
+    setVisible(next: boolean) {
+      visible = next;
+      applyVisibility();
     },
   };
 }

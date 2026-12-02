@@ -46,6 +46,19 @@ Numbers below are read from code or reported for T4.3; nothing new was measured 
   attribute is likely to have NaN values.` on `atlas.unwrap`. `atlas.unwrap` is a runtime `BufferGeometry` from
   `buildAtlas()` (`src/stages/wash/atlas.ts`); meshes using it set `frustumCulled = false`. Warning pre-exists
   T4.3; not silenced; unrelated to readback. (three logs it via `console.error`.)
+- **T4.6 re-check → left for Stage 6 (not trivially safe to fix here; verified, not guessed).** The NaN is real
+  and upstream. Raw `coupe-game.glb` `body` `POSITION` is finite, but `createHero` (`src/entities/car.ts`)
+  applies hood/fender damage and `restore(0)` by writing raw `vertices.array`. `body` `position` is a three
+  **`InterleavedBufferAttribute`** (`stride` 7; `KHR_mesh_quantization` interleaved layout), yet `restore()`
+  reads `clean[at]`/`clean[at+1]`/`clean[at+2]` at `index*3`, writes `damaged[at…+2]`, and loops `index` over
+  `clean.length` (the full interleaved buffer, not `count*3`) — corrupting `position` **and** adjacent
+  `normal`/`uv` slots. Result: **41 non-finite verts in `body.geometry`** → **~119 NaN triangles** in runtime
+  `atlas.unwrap` (7616 tris) → `computeBoundingSphere()` NaN center + `NaN` radius → the warning (three logs
+  it via `console.error`). NaN triangles render no fragments; `frustumCulled=false`; `atlas.unwrap` is a
+  single-object offscreen pass, so visuals/readback are unaffected today. A trivial `atlas`-only filter would
+  **mask** the real `createHero` corruption (which also leaves NaN in rendered `body`); the correct fix is in
+  `createHero` (use `getX/getY/getZ` + `setXYZ`, read `vertices.count*3`, scope to position), which changes
+  car rendering and is out of T4.6 scope. **Recorded for Stage 6.**
 
 ## T4.4 — async readback spike → **defer**
 

@@ -67,7 +67,7 @@ Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B
   - Commit: `perf(wash): use async readback where supported` **or**
     `docs: defer async readback with evidence`
 
-- [ ] **T4.6 — Cull finale road until launch; re-measure budgets**
+- [x] **T4.6 — Cull finale road until launch; re-measure budgets**
   - T4.3 measured ~82 draw calls / ~71,609 triangles at idle/wash. `nightRoad` is constructed upfront
     and visible during wash; hide it until `finale.start()`.
   - Add `setVisible(visible)` to `nightRoad` and hide `road`, `stars`, `ahead`, `behind`, and its point
@@ -79,6 +79,17 @@ Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B
   - Acceptance: idle/wash draw calls/triangles reported before/after; full flow smoke; typecheck/test/
     lint/build.
   - Commit: `perf(finale): cull night road until launch`
+  - Measured (dev `window.__ad.state()`, steady-state idle + `front` wash, pixelRatio 1):
+    before ~82–83/~71,609; after ~68–69/~66,965–67,133. Night road removes ~14 draw calls / ~4.5k
+    triangles. **Target ≤60/≤50k not met; remaining cause is pre-existing, not night road:** main
+    scene ~26/~49k + washer viewmodel overlay `fx.render` ~43/~18k (measured; no art deleted). 
+    `behind` only when `distance >= CHUNK`. Post-launch `advance` unchanged; `setVisible(true)` at
+    `finale.start()` restores `road`/`stars`/`ahead`/`behind`/point light (hard-stop checked).
+  - `atlas.unwrap` bounding-sphere NaN warning **left for Stage 6** (not trivially fixable w/o
+    masking): `createHero` (`src/entities/car.ts`) `restore()` writes raw `vertices.array` on an
+    `InterleavedBufferAttribute` (`stride` 7) at `index*3` and scans `array.length`, corrupting
+    `body` `position` (41 non-finite verts) → ~119 NaN triangles in runtime `atlas.unwrap` → NaN
+    `boundingSphere`. Pre-existing; verified empirically (Node/Vitest + renderer source); not silenced.
 
 - [ ] **T4.5 — Stage 4 verification**
   - `docs/stage-4-verification.md`: GLB before/after, JS size, texture sizes, first-frame timing,

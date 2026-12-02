@@ -78,6 +78,7 @@ export function createFinale({
   onCta,
 }: FinaleOptions): Finale {
   const road = nightRoad(scene);
+  road.setVisible(false);
   const panel = document.createElement("section");
   panel.className = "end-card";
   panel.hidden = true;
@@ -160,6 +161,7 @@ export function createFinale({
     if (begin) {
       return;
     }
+    road.setVisible(true);
     begin = time;
     last = time;
     from.copy(camera.position);
