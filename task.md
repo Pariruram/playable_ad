@@ -66,7 +66,7 @@ must fail the build until it is provided.
   - Acceptance: `npm run build:ad` per network; grep evidence; typecheck/test/lint/build.
   - Commit: `build(ad): tree-shake network adapters per build`
 
-- [ ] **T5.3 — `scripts/audit-playable.mjs`**
+- [x] **T5.3 — `scripts/audit-playable.mjs`**
   - Per network, check:
     - size cap: Meta ≤1.8 MB target (hard 2 MB), others ≤5 MB; ZIP ≤512 files;
     - single HTML has no `<script src>`/`<link href>` except the network SDK allowlist;
