@@ -1,64 +1,58 @@
-# Stage 8 / T8.4 — TuneStage + TunePanelView + parts
+# Stage 8 / T8.5 — FinaleStage + split finale
 
 Active stage: **8 of 8**  
 Plan: `plan.md` §3.7  
-Previous: T8.3 (`28d4754`)  
+Previous: T8.4 (`e29ffe9`)  
 Subagent model: **`opencode/seaglass-alpha-free`**  
 Rule: **one task item = one commit**.
 
 ## Context
 
-`src/stages/tune/tune-panel.ts` (166 lines) mixes DOM view, keyboard input, stage state machine,
-drop animation, install callback and audio/camera callbacks. `app.ts` wires `onStage` (camera),
-`onMount` (hero + audio), `onChoose` (audio) and `onFinished` (flow + finale). Split into
-`tune-stage.ts` (controller), `tune-panel-view.ts` (DOM/keyboard) and `parts.ts` (data), and route
-discrete events through `gameBus`.
+`src/stages/finale/finale.ts` (320 lines) mixes scene construction, night road, smoke, end-card DOM,
+lighting/fog, camera choreography, timeline, audio calls and CTA. Split into a controller plus focused
+view modules. `night-road.ts` already exists and must not change visually.
 
 ## Checklist
 
-- [x] **T8.4 — Extract tune stage and view**
-  - Create `src/stages/tune/parts.ts`:
-    - `CHOICES` (kit/wheels/wing + `ContentKey` labels) moved verbatim.
-    - `TUNE_STAGE_COUNT = 3`, `VARIANT_COUNT = 3`, `LIFT = 1.55`,
-      `DROP_MS = TIMING.tuneDrop` (690; remove hardcoded `690`),
-      spring constants (`0.77`, `2.3`, `-0.1`, `0.23`), `FLASH_MS = 390`,
-      keyboard helper for `Digit1..Digit3`.
-    - Re-export `partArt` from `src/ui/part-art.ts`; do not move hero model code.
-  - Create `src/stages/tune/tune-panel-view.ts`:
-    - DOM construction (`.ad-tune`, `.ad-tune-counter`, `.ad-tune-title`,
-      `.ad-tune-choices`, `.ad-tune-flash`), `partArt`, `t()`, buttons,
-      `data-variant`, `chosen`, `disabled`, `hidden`.
-    - `window keydown` for `Digit1..Digit3` with `!event.repeat`; remove on dispose.
-    - API: `mount(host)`, `setVisible`, `render(stage, { chosen, disabled })`,
-      `setDisabled`, `flash`, `counter`, `dispose`.
-    - Keep `tune-panel.css` import and exact class names (E2E contract).
-  - Create `src/stages/tune/tune-stage.ts`:
-    - `createTuneStage(host, { install, bus? })` with `Stage`-style `enter`,
-      `update(dt, now)`, `exit`, `reset`, `dispose`, plus `pick(variant)` and `stage` getter.
-    - Owns `stage` 0..3, `animation { part, original, start, lift }`, `enabled`, `done`.
-    - Preserve guards: `enter` no-op if `enabled||done`; `pick` no-op unless
-      `enabled && !done && !animation && variant 0..2`; `install` null aborts.
-    - Preserve 690 ms drop, spring curve, `progress === 1` exact reset, 390 ms flash.
-    - One pick per stage; `stage++`; `tune:done` instead of `tune:stage(3)`.
-    - Emit `tune:stage { stage }`, `tune:pick { stage, variant }`,
-      `tune:mount { stage }`, `tune:done {}` and `audio:cue`
-      (`ui_click` 0.44; `drop_place` 0.62, rate `0.95 + stage * 0.038`).
-    - No DOM, no camera, no hero, no flow, no direct `audio.*`.
+- [ ] **T8.5 — Split finale stage and views**
+  - Create `src/stages/finale/lighting.ts`:
+    - day `#263747` → night `#08182f`; fog `FogExp2(night, 0.0145)` created when `outside > 0.09`;
+    - key `3 → 1.05`, rim `2.6 → 2.1`, hemi `1.35 → 0.44`, environmentIntensity `0.78 → 0.42`;
+    - snapshot + `restore()` of background/fog/intensities; never dispose app lights.
+  - Create `src/stages/finale/smoke.ts`:
+    - 128² canvas texture (12 radial blobs, exact stops/angles), `InstancedMesh`
+      `PlaneGeometry(1,1)` ×92, `MeshBasicMaterial "#b9dcf8"` opacity `0.34`, `DoubleSide`,
+      `depthWrite:false`, `DynamicDrawUsage`, `frustumCulled=false`, `renderOrder=6`.
+    - `emit(time, dt, z)` window `0.96 < time < 2.67`, interval `0.022`, exact puff params;
+      `update(dt, camera)` exact integration, billboard, `rotateZ(rot + age*0.63)`, compaction;
+      `reset()`; `dispose()` (scene remove + geometry/material/texture dispose).
+  - Create `src/stages/finale/end-card-view.ts`:
+    - `.end-card` + `.store-cta` button with `t("game.drive")`, `preventDefault`;
+    - `show()`, `hide()`, `dispose()`; **CTA fires at most once**, emits `finale:cta`;
+    - keep `finale.css`, class names and reduced-motion CSS.
+  - Create `src/stages/finale/finale-stage.ts` (`createFinaleStage`):
+    - owns `begin/done/screeched/distance`, `from`, `aimFrom`, camera path/shake/drift/lookAt,
+      garage open/shadow, car z/drift, `roll`, lighting apply, audio rev/unlock/garage/cruise;
+    - use `TIMING.finale` (3860 ms) instead of hard-coded `3.86` (same value);
+    - `start(time, look?)`, `update(now)`, `exit()`, `reset()`, `dispose()`,
+      `state()` with the exact `__ad.finale` shape;
+    - on end: show end-card → `audio.cruise()` → cue `win_jingle` 0.38 → `onEnd`;
+    - `tire_screech` via `audio:cue` (0.53, 1.03); `win_jingle` via `audio:cue`;
+      keep `audio.unlock/garage/rev/cruise` direct (module untouched).
+  - Harden `night-road.ts`: add `dispose()` and `reset()` only; construction/visuals byte-identical.
   - Rewire `app.ts`:
-    - `createTunePanel` → `createTuneStage`; `tune.start()` → `enter()`;
-      `tune.update(time)` → `update(dt, time)`; `tune.stage` for `__ad`.
-    - Listen `tune:stage` → `director.play(\`tune${stage}\` as CameraPose, { reducedMotion })`.
-    - Listen `tune:mount` → `hero.onMount(stage)` + `audio.hose(false)`.
-    - Listen `tune:done` → `flow.dispatch("tuneDone")` → `director.stop()` →
-      `finale.start(performance.now(), director.look)` — exact order.
-    - Remove direct tune `audio.snd`; reuse the T8.3 `audio:cue` router.
-    - Delete `tune-panel.ts`; no shim, no duplicate panel.
-  - Do not touch `src/audio/`, `src/entities/car.ts`, camera, finale, ad, FSM, shaders.
-  - Acceptance: typecheck/test/lint/build/E2E; tune 690 ms and 720 ms camera unchanged;
-    CTA once; `rg "createTunePanel|tune-panel"` clean; `rg "audio\\.snd|hero\\.|director\\.|flow\\." src/stages/tune` only none.
-  - Size: report exact JS/Meta delta. **Never remove working code or features to fit a size
-    number.** If it grows past the guard, stop and report the delta and cause.
-  - Commit: `refactor(tune): extract tune stage and view`
+    - `createFinale` → `createFinaleStage`; same `start(performance.now(), director.look)` order
+      after `flow.dispatch("tuneDone")` → `director.stop()`;
+    - remove `onCta`; listen `finale:cta` → `ad.openStore()` (still CTA-once via ad bridge);
+    - `finale.update(time)` and `finale.state()` unchanged;
+    - `finale.dispose()` in app dispose **before** `scene.clear()`;
+    - keep `onEnd` → `flow.dispatch("launchDone")`.
+  - Delete `src/stages/finale/finale.ts`; no shim.
+  - Do not change `src/audio/`, camera director, ad networks, flow, quality, hero/garage, shaders.
+  - Acceptance: typecheck/test/lint/build/E2E; night scene, smoke, garage, camera path, end card,
+    CTA-once visually identical; no resource leaks; size delta reported.
+    **Never remove working code/features/visuals to fit the size number.**
+  - Commit: `refactor(finale): split finale stage and views`
 
 ## Verification commands
 
@@ -72,10 +66,11 @@ npm run test:e2e
 
 ## Notes / risks
 
-- `TIMING.tuneDrop = 690`, `TIMING.tuneStage = 720`; they run concurrently — keep both.
-- Reduced motion affects camera only; do not gate the drop spring or flash.
-- `hero.install` returns `Group | null`; `hero.onMount` only matters for wheels (stage 1).
-- Keyboard digits coexist with the app's idle `Space/Enter` listener; do not add `preventDefault`.
-- `part` stays parented to the hero; on dispose restore `part.position.y`, do not remove hero parts.
-- E2E waits ~900 ms per tune stage; no selector/class changes.
-- Do not add per-frame bus events.
+- Camera is under finale direct control after `director.stop()`; do not restart the director.
+- `camera.far = 205`; snapshot and restore on `exit`/`dispose`.
+- Exact timeline: `1.13`, `1.33`, `0.96`, `2.67`, `0.93`, `1.45`, `0.18/1.12`, `66`, `234`, `25`,
+  `2.8`, `5.55`, `11.1`, `30`, `0.19`, `0.075`, `0.022`, `dt` clamp `0.055`, `3.86`.
+- `nightRoad` clones share geometry/materials: dispose once on the originals.
+- End-card is appended to `hud.root`; remove it on dispose.
+- Do not emit per-frame bus events. `finale:cta` only on click.
+- E2E asserts `.store-cta` click → CTA stub once.

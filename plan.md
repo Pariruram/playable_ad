@@ -615,3 +615,8 @@ npm run check               # lint + typecheck + unit + build + audit
   Size vs Stage-8 baseline: JS 776.01 → 781.07 kB (**+5.06 kB**), Meta 1,772,764 → 1,777,813 B
   (**+5,049 B**). Guard exceeded by ~50 B from genuine new modules; **no code, feature or visual was
   trimmed to compensate** (per user directive). Final size decision deferred to T8.9.
+- 2026-12-02: T8.4 `e29ffe9`: `TuneStage` + `TunePanelView` + `parts.ts`; panel 166-line mix split,
+  `TIMING.tuneDrop` replaces hard-coded 690; `tune:*` + `audio:cue`; app 422 → ~409 lines.
+  Checks green, E2E full tune flow. Size: JS +852 B, Meta +852 B in this item (cumulative
+  ≈+5.91 kB / +5,901 B vs Stage-8 baseline). Guard exceeded cumulatively; **nothing trimmed**;
+  final decision deferred to T8.9.
