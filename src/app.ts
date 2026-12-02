@@ -3,19 +3,19 @@ import {
   DirectionalLight,
   HemisphereLight,
   MathUtils,
-  PerspectiveCamera,
   PMREMGenerator,
   Raycaster,
   Scene,
   Vector2,
-  Vector3,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { AD, CAMERA, QUALITY, TIMING } from "./config";
+import { AD, QUALITY, TIMING } from "./config";
 import { createAdBridge } from "./ad/bridge";
 import { createLifecycle } from "./ad/lifecycle";
 import { createAudio } from "./audio/audio";
-import { createCameraRig } from "./core/camera-rig";
+import { CameraDirector } from "./camera/director";
+import type { Vector3 } from "three";
+import type { CameraPose } from "./camera/poses";
 import { createFlow } from "./core/fsm";
 import { createLoop } from "./core/loop";
 import { ENOUGH, mapWashProgress } from "./core/progress";
@@ -40,20 +40,6 @@ export interface App {
 
 const RADIUS = 0.57;
 const HARDNESS = 0.69;
-const smooth = (value: number) => {
-  const t = MathUtils.clamp(value, 0, 1);
-  return t * t * (3 - 2 * t);
-};
-
-interface Intro {
-  angle: number;
-  zoom: number;
-  at: number;
-}
-
-interface TunePose {
-  start: number;
-}
 
 export async function createApp(): Promise<App> {
   const rendererHandle = createRenderer();
@@ -79,11 +65,8 @@ export async function createApp(): Promise<App> {
   rim.position.set(4, 2, 4);
   scene.add(hemi, key, rim);
 
-  const camera = new PerspectiveCamera(CAMERA.fov, 1, CAMERA.near, CAMERA.far);
-  const rig = createCameraRig(camera);
-  const look = new Vector3(...CAMERA.target);
-  const startArm = new Vector3(...CAMERA.startArm).normalize();
-  const azimuth = Math.atan2(startArm.x, -startArm.z);
+  const director = new CameraDirector();
+  const camera = director.camera;
 
   const garage = makeGarage(scene);
   const hero = await createHero(scene);
@@ -113,8 +96,7 @@ export async function createApp(): Promise<App> {
   const flow = createFlow();
 
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let idleStart = performance.now();
-  let intro: Intro | null = null;
+  let introAt: number | null = null;
   let firstTap: [number, number] | null = null;
   let turnAt = 0;
   let cleanAt = 0;
@@ -129,7 +111,6 @@ export async function createApp(): Promise<App> {
   // Adaptive pixel ratio: discrete level into QUALITY.pixelRatios (0 = highest quality).
   let pixelLevel = 0;
   const quality = createQualityController(QUALITY.pixelRatios.length);
-  let tunePose: TunePose | null = null;
   let active: number | null = null;
   let prevScreen: [number, number] | null = null;
   let prevHit: Vector3 | null = null;
@@ -157,21 +138,8 @@ export async function createApp(): Promise<App> {
     if (flow.state !== "idle") {
       return;
     }
-    const fromAngle = rig.state.angle;
-    const fromZoom = rig.state.zoom;
-    intro = { angle: fromAngle, zoom: fromZoom, at: performance.now() };
-    rig.animate(
-      TIMING.intro,
-      (progress) => {
-        const eased = smooth(progress);
-        return {
-          angle: fromAngle * (1 - eased),
-          zoom: MathUtils.lerp(fromZoom, 1, eased),
-          look,
-        };
-      },
-      { reducedMotion: reduced.matches },
-    );
+    introAt = performance.now();
+    director.play("intro", { reducedMotion: reduced.matches });
     flow.dispatch("start");
     hud.setTrackerVisible(true);
     if (!reduced.matches) {
@@ -360,28 +328,7 @@ export async function createApp(): Promise<App> {
     hud.setTurnVisible(false);
     flow.dispatch("turn");
     turnAt = performance.now();
-    rig.animate(
-      TIMING.turn,
-      (progress) => {
-        const eased = smooth(progress);
-        const pull =
-          progress < 0.78 ? 0.255 * Math.pow(Math.sin((Math.PI * progress) / 0.78), 1.24) : 0;
-        const bumpProgress = MathUtils.clamp((progress - 0.75) / 0.25, 0, 1);
-        const bump =
-          reduced.matches || progress === 1
-            ? 0
-            : -0.088 *
-              Math.sin(bumpProgress * Math.PI * 2.15) *
-              (1 - bumpProgress) *
-              (1 - bumpProgress * 0.27);
-        return {
-          angle: Math.PI * eased,
-          zoom: reduced.matches || progress === 1 ? 1 : 1 + pull + bump,
-          look,
-        };
-      },
-      { reducedMotion: reduced.matches },
-    );
+    director.play("turn", { reducedMotion: reduced.matches });
     audio.snd("whoosh", 0.52, 0.88);
   });
   const offMute = hud.onMute((muted) => audio.setMuted(muted));
@@ -408,34 +355,7 @@ export async function createApp(): Promise<App> {
   const tune = createTunePanel(hud.root, {
     install: (stage, variant) => hero.install(stage, variant),
     onStage(stage) {
-      const pose = [
-        { angle: azimuth - 0.23, zoom: 0.84, y: 0.64, forward: -0.48 },
-        { angle: azimuth + Math.PI / 2, zoom: 1.015, y: 0.8, forward: 0 },
-        { angle: Math.PI, zoom: 1, y: 0.86, forward: 0 },
-      ][stage];
-      const fromAngle = rig.state.angle;
-      const fromZoom = rig.state.zoom;
-      const fromLook = rig.state.look.clone();
-      const delta =
-        MathUtils.euclideanModulo(pose.angle - fromAngle + Math.PI, Math.PI * 2) - Math.PI;
-      tunePose = { start: performance.now() };
-      look.set(0, pose.y, pose.forward);
-      rig.animate(
-        TIMING.tuneStage,
-        (progress) => {
-          const eased = smooth(progress);
-          return {
-            angle: progress === 1 ? pose.angle : fromAngle + delta * eased,
-            zoom: MathUtils.lerp(fromZoom, pose.zoom, eased),
-            look: new Vector3(
-              0,
-              MathUtils.lerp(fromLook.y, pose.y, eased),
-              MathUtils.lerp(fromLook.z, pose.forward, eased),
-            ),
-          };
-        },
-        { reducedMotion: reduced.matches },
-      );
+      director.play(`tune${stage}` as CameraPose, { reducedMotion: reduced.matches });
     },
     onMount(stage) {
       hero.onMount(stage);
@@ -447,8 +367,8 @@ export async function createApp(): Promise<App> {
     },
     onFinished() {
       flow.dispatch("tuneDone");
-      rig.stop();
-      finale.start(performance.now(), look);
+      director.stop();
+      finale.start(performance.now(), director.look);
     },
   });
 
@@ -474,7 +394,7 @@ export async function createApp(): Promise<App> {
     rendererHandle.setPixelRatio(currentPixelRatio());
     rendererHandle.resize();
     const [width, height] = viewport();
-    rig.setViewport(width, height);
+    director.setViewport(width, height);
     if (flow.state === "front" || flow.state === "back") {
       needsRead = true;
     }
@@ -485,10 +405,10 @@ export async function createApp(): Promise<App> {
   function frame(dt: number, time: number): void {
     meter.update(time);
     const state = flow.state;
-    rig.update(dt, time);
-    if (state === "intro" && intro) {
+    director.update(dt, time);
+    if (state === "intro" && introAt !== null) {
       const progress = MathUtils.clamp(
-        (time - intro.at) / (reduced.matches ? 1 : TIMING.intro),
+        (time - introAt) / (reduced.matches ? 1 : TIMING.intro),
         0,
         1,
       );
@@ -504,7 +424,7 @@ export async function createApp(): Promise<App> {
           }
         }
         needsRead = true;
-        intro = null;
+        introAt = null;
       }
     }
     if (state === "turning") {
@@ -535,16 +455,6 @@ export async function createApp(): Promise<App> {
         hud.setTrackerVisible(false);
         flow.dispatch("shineDone");
         tune.start();
-      }
-    }
-    if (state === "tune" && tunePose) {
-      const progress = MathUtils.clamp(
-        (time - tunePose.start) / (reduced.matches ? 180 : TIMING.tuneStage),
-        0,
-        1,
-      );
-      if (progress === 1) {
-        tunePose = null;
       }
     }
 
@@ -653,12 +563,7 @@ export async function createApp(): Promise<App> {
   return {
     ready,
     start() {
-      idleStart = performance.now();
-      if (!reduced.matches) {
-        rig.startIdle(idleStart);
-      } else {
-        rig.applyView({ angle: 0, zoom: 1, look });
-      }
+      director.startIdle(performance.now());
       loop.start();
     },
     dispose() {
@@ -668,7 +573,7 @@ export async function createApp(): Promise<App> {
       disposed = true;
       lifecycle.dispose();
       loop.dispose();
-      rig.dispose();
+      director.dispose();
       ad.dispose();
       offTurn();
       offMute();

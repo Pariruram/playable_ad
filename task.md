@@ -15,7 +15,7 @@ samplers into `rig.animate`. Move all camera choreography into `src/camera/` and
 
 ## Checklist
 
-- [ ] **T8.2 — Extract camera director**
+- [x] **T8.2 — Extract camera director**
   - Create `src/camera/director.ts` and `src/camera/poses.ts`.
   - `CameraDirector` owns camera, look target, mixer/clips/idle, viewport.
   - API:
