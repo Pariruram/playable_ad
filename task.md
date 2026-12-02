@@ -90,7 +90,7 @@ must fail the build until it is provided.
   - Acceptance: artifacts + `report.json`; full-flow smoke on the Meta/preview HTML.
   - Commit: `build(ad): package all network variants`
 
-- [ ] **T5.5 — Stage 5 verification**
+- [x] **T5.5 — Stage 5 verification**
   - `docs/stage-5-verification.md`: commands, artifact sizes, audit output, runtime smoke, known
     gaps (`CTA_URL`, device previews, Playwright E2E).
   - Archive `task.md` to `tasks/phase-5.md`; update `plan.md` change log.

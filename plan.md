@@ -337,3 +337,33 @@ npm run check               # lint + typecheck + unit + build + audit
   - Tests **6 files / 28**; typecheck/lint/build green. **Known gaps:** Meta single-file total not yet packaged
     (Stage 5); first-frame timing not benchmarked on a mid device (Stage 7); **`CTA_URL` TBD**; triangle idle
     exception (washer viewmodel ~+18k).
+- 2026-12-02: Stage 5 complete (five commits + this docs commit; T5.1 `ff4c281`; T5.2 `e2f491a`; T5.2b `5a4cdfc`;
+  T5.3 `4bd7a5e`; T5.4 `056b0ad`; T5.5 `docs: record stage 5 build and audit`): network build + audit.
+  `scripts/build-ad.mjs` single self-contained HTML / ZIP variants (Google `exitapi.js`, TikTok `config.json` +
+  SDK, MRAID Unity/AppLovin no-SDK + `mraid.open(CTA_URL)`, preview); `scripts/audit-playable.mjs` →
+  `dist/ad/report.json`; compile-time `__AD_PACKAGE__` + `__AD_NETWORK__` tree-shaking; embedded `#ad-car-data` +
+  `#ad-atlas-data`; lossless WebP atlas for Meta (`public/models/coupe-atlas.webp`, PNG kept for ZIP/dev); `CTA_URL`
+  default `#`, MRAID fails without a real URL, `--network=all` skips MRAID. Verified in
+  `docs/stage-5-verification.md`; `task.md` archived to `tasks/phase-5.md`. Artifact sizes (`npm run build:all`,
+  CTA `#`, re-run):
+  - Meta single HTML `dist/ad/meta/index.html` **1,772,385 B ≤ 1.8 MB** (hard 2 MB; not relaxed); breakdown app JS
+    **774,413** + CSS **9,197** + base64 GLB **935,938** (raw **701,908**) + base64 lossless-WebP atlas **50,264**
+    (raw **37,636**) + skeleton **2,582**.
+  - Google `dist/ad/google.zip` **935,734 B, 1 file** (`index.html`; HTML 1,830,532 B).
+  - TikTok `dist/ad/tiktok.zip` **935,854 B, 2 files** (`index.html` + `config.json` `Playable_orientation=0`;
+    HTML 1,830,559 B).
+  - preview `dist/ad/preview/index.html` **1,829,980 B**; **Unity/AppLovin single HTML not built — `CTA_URL` TBD**,
+    MRAID skipped with clear message; ≤5 MB; only `mraid.open`; no `mraid.js` shipped. (Leftover `unity` artifact
+    1,830,684 B passes audit.)
+  `npm run build:all` builds Meta/Google/TikTok/preview; `npm run audit:ad` **5/5 PASS**
+  (google/meta/preview/tiktok + unity leftover); checks size, ZIP count/files, external-URL allowlist, forbidden
+  APIs (no localStorage/sessionStorage/cookie/indexedDB/eval/new Function), CTA exactly once, `ad.orientation`,
+  UTF-8, doctype/html/body, no source maps, Google explicit SVG closing tags, TikTok `Playable_orientation=0`,
+  SDK allowlist; failure exits non-zero; broken-fixture `--fixture` FAILS. `npm run typecheck/test/lint` green;
+  **9 files / 37 tests**; `npm run check:single-no-fetch` green. Runtime smoke on production Meta HTML (headless
+  Chromium): first frame, no console errors, **zero requests after load**, full flow
+  **idle→tap→wash→turn→tune→end-card CTA**, CTA once, **no `window.__ad`**. Adapter tree-shaking verified: **Meta no
+  `ExitApi`/`mraid.open`/`openAppStore`; Google no `FbPlayableAd`/`mraid.open`/`openAppStore`; TikTok no
+  `ExitApi`/`FbPlayableAd`/`mraid.open`; Unity/AppLovin only `mraid.open`.** Known gaps: `CTA_URL` TBD; no real
+  network previews (Google/Meta/TikTok/Unity/AppLovin); no device QA (Stage 7); Playwright E2E not added (Stage 6);
+  plan §5 JS-minified ≤600 KB not met (Meta whole-file ≤1.8 MB met; not hidden).
