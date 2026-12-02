@@ -449,9 +449,10 @@ and eliminate first-shader/first-sound hitches without trimming gameplay.
   quality resizes only when the effective pixel ratio changes. A screencast probe (197 frames during
   wash + a manual viewport resize) found no dark frame (min average luminance 98/255).
 - **HUD reflow pass**: HUD root is a `<div id="ui">` (not `<main>`); the only `<main>` is the end-card,
-  created/appended when the finale ends. The meter batches its animated SVG writes to ~30 Hz, updates
-  the number only when the integer changes, and `.tracker`/`.ad-tune`/`.end-card` use
-  `contain: layout style`. Picking no longer calls `getBoundingClientRect`.
+  created/appended when the finale ends. The meter ring is a WebGL screen-space shader (progress arc +
+  52 procedural ticks), with only the `%` number left as DOM text updated at 10 Hz;
+  `.tracker`/`.ad-tune`/`.end-card` use `contain: layout style`. Picking no longer calls
+  `getBoundingClientRect`.
 - **Touch lighting**: on touch the scene keeps one directional key + hemisphere + env map; the cyan
   rim and the four garage PointLights are skipped (emissive fixtures/glow pools remain). Desktop
   lighting is unchanged.
@@ -796,7 +797,8 @@ npm run check               # lint + typecheck + unit + build + audit
 - 2026-12-02: T9.0 HUD/WebGL pass: jet/spray/flow moved to WebGL screen-space ribbons; `.jet` DOM
   removed; end-card remains the only `<main>`. Removed the weak-tier 30 fps cap (it lowered measured
   FPS) and made `CameraDirector.setViewport` ignore unchanged aspect (no quality-change camera nudge).
-  Meter DOM writes batched to ~30 Hz. Final Meta 1,798,163 B; Google ZIP 945,194 B; TikTok ZIP 945,308 B.
+  Meter moved to a WebGL ring shader (DOM keeps only `%` text). Final Meta 1,791,195 B;
+  Google ZIP 942,832 B; TikTok ZIP 942,946 B.
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.

@@ -408,6 +408,7 @@ export async function createWashStage(options: WashStageOptions): Promise<WashSt
 
     render(renderer) {
       fx.render(renderer);
+      meter.render(renderer);
     },
 
     warmup(renderer) {
