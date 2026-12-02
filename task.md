@@ -1,10 +1,11 @@
 # Stage 8 / T8.12 — Inject the event bus into stages/input
 
-Active stage: **8 of 8 (review remediation)**  
+Active stage: **8 of 8 (complete)**  
 Plan: `plan.md` §3.7 Definition of Done  
 Previous: T8.11 (`eb83518`)  
 Subagent model: **`opencode/seaglass-alpha-free`** (free-limit unavailable; user approved controller execution)  
-Rule: **one task item = one commit**.
+Rule: **one task item = one commit**.  
+Status: **Stage 8 complete** — T8.12 is the final item; process exemption recorded in plan §3.7.
 
 ## Context
 

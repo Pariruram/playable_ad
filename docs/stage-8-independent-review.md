@@ -43,11 +43,14 @@ stage construction, event wiring and the frame body, all behavior-preserving.
 does not instantiate them (WebGL/DOM dependencies). This is intentional and caught by `tsc`; it is not
 a runtime integration test.
 
-### 4. process note — controller-completed items
+### 4. process note — controller-completed items (exempted)
 
 - T8.6/T8.7 were finished by the controller after Seaglass free-limit errors.
 - T8.8/T8.9 were controller-implemented; T8.8 `task.md` was written after implementation.
 - T8.10 and this review were explicitly approved by the user for controller execution.
+- On 2026-12-02 the user granted a **retroactive exemption** for T8.6, T8.7, T8.8, T8.9 and this
+  review from the Seaglass-per-item rule. The exemption is process-only and does not alter the
+  review verdict, checks or size evidence.
 
 No code was trimmed to compensate for size. The controller work reviewed here matches the plan and
 the earlier audits; keeping it is acceptable.

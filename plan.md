@@ -201,9 +201,9 @@ efficient code just to say “three.js”.
 - After each item: `npm run typecheck`, `npm run test`, `npm run lint`, `npm run build` (unless the item
   is docs-only).
 
-## 3.7 Stage 8 — Architecture refactor (T8.0–T8.9)
+## 3.7 Stage 8 — Architecture refactor (T8.0–T8.12)
 
-Status: **active**  
+Status: **complete** (process exemption recorded below)  
 Goal: turn `src/app.ts` from a 694-line god object into a thin composition root plus stage
 controllers; introduce a **global typed event bus**; extract shaders into `.glsl`; split
 `washer`, `finale`, `wash-fx` and `tune-panel` into view/controller/data modules.
@@ -224,6 +224,20 @@ controllers; introduce a **global typed event bus**; extract shaders into `.glsl
   removals, no dead-code drops of reachable features, no downgraded effects.
 - No new runtime dependencies. TypeScript types erase; no DI container, ECS or state library.
 - One task.md per item; one subagent per item; model `opencode/seaglass-alpha-free`.
+
+### Process exemption (user-approved, 2026-12-02)
+
+The Seaglass-per-item rule was not met end to end:
+
+- **T8.6 / T8.7**: Seaglass subagents hit free-usage limits; the controller finished, reviewed and
+  verified the splits.
+- **T8.8 / T8.9**: implemented directly by the controller; T8.8 `task.md` was written after the code.
+- **T8.11 independent review**: controller-performed after Seaglass hit its free limit again.
+
+The user explicitly granted a **retroactive exemption** for T8.6, T8.7, T8.8, T8.9 and the T8.11
+review on 2026-12-02. T8.10 was already approved. The exemption is process-only: the code remains
+subject to the recorded review (`docs/stage-8-independent-review.md`, **PASS WITH NOTES**), normal
+checks and E2E, and nothing here changes behavior, size claims or QA evidence.
 
 ### Current problems (evidence)
 
@@ -664,3 +678,7 @@ npm run check               # lint + typecheck + unit + build + audit
   `src/stages`/`src/input`. Checks + E2E green. Final JS 787.28 kB / gzip 211.59 kB; Meta
   1,784,035 B; Google ZIP 940,208 B; TikTok ZIP 940,329 B. T8.11 finding 1 resolved; Stage 8
   process/DoD closed except external T7.4/CTA/MRAID and explicitly deferred audio/Meta work.
+- 2026-12-02: **Process exemption granted by user**: T8.6, T8.7, T8.8, T8.9 and the T8.11 review are
+  retroactively exempted from the Seaglass-per-item rule. T8.10 was already approved. Recorded in
+  plan §3.7, `docs/stage-8-independent-review.md` and `tasks/phase-8.md`; process-only, no change to
+  behavior, checks or size evidence. Stage 8 declared **complete**.

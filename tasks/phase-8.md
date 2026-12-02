@@ -57,6 +57,13 @@ Verification: `docs/stage-8-verification.md`
   - `WashStage`, `FinaleStage`, end-card and `StrokeInput` accept `bus?: EventBus` (default `gameBus`);
     `game-app.ts` passes its bus. No direct `gameBus.emit` remains in stages/input.
 
+## Process exemption
+
+On 2026-12-02 the user granted a **retroactive exemption** from the Seaglass-per-item rule for
+T8.6, T8.7, T8.8, T8.9 and the T8.11 review. T8.6/T8.7 subagents hit free-limit and the controller
+finished them; T8.8/T8.9 and the review were controller-implemented. T8.10 was already approved.
+The exemption is process-only; the review verdict, checks and size evidence stand.
+
 ## Final state
 
 - `src/app.ts`: 2 lines, no gameplay.
