@@ -81,7 +81,11 @@ export function createEventBus(): EventBus {
     }
   }
 
-  function add<K extends GameEventType>(type: K, listener: GameEventListener<K>, once: boolean): Unsubscribe {
+  function add<K extends GameEventType>(
+    type: K,
+    listener: GameEventListener<K>,
+    once: boolean,
+  ): Unsubscribe {
     const original = listener as unknown as AnyListener;
     const set = setFor(type);
     // No duplicate listeners: the same listener registered twice fires once.

@@ -196,7 +196,17 @@ describe("createEventBus", () => {
     // Type-level checks (verified by `npm run typecheck`).
     const typed = createEventBus();
     typed.on("flow:change", (p) => {
-      const from: "idle" | "intro" | "front" | "turn" | "turning" | "back" | "done" | "tune" | "launch" | "cta" = p.from;
+      const from:
+        | "idle"
+        | "intro"
+        | "front"
+        | "turn"
+        | "turning"
+        | "back"
+        | "done"
+        | "tune"
+        | "launch"
+        | "cta" = p.from;
       void from;
       const to = p.to;
       void to;
