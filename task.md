@@ -38,7 +38,7 @@ Rule: **one task item = one commit**.
 
 ```text
 check:all        PASS  16 files / 97 tests, lint, build:all, audit 4/4
-build            Meta 1,801,499 B; Google/TikTok ZIPs ~946,373/946,490 B
+build            Meta 1,801,653 B; Google/TikTok ZIPs ~946,450/946,567 B
 test:e2e         PASS  1 test, ~1.2 min (was ~2.1 min)
 perf probe       input dispatch 2.5–3.2 ms for 400 moves; no gameplay long tasks;
                  max boot long task 165 ms (was 507–883 ms)

@@ -125,7 +125,9 @@ export function createWashMeter(root: HTMLElement): WashMeter {
   style.textContent = `${meterCss}\n*{animation:none!important}`;
   snapshot.prepend(style);
   const sourceMarkup = new XMLSerializer().serializeToString(snapshot);
-  scaleElement.style.backgroundImage = `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(sourceMarkup)}")`;
+  const sourceUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sourceMarkup)}`;
+  const background = `url("${sourceUrl}")`;
+  scaleElement.style.backgroundImage = background;
   scaleElement.style.backgroundSize = "100% 100%";
   source.remove();
 
@@ -136,6 +138,14 @@ export function createWashMeter(root: HTMLElement): WashMeter {
   if (!arcContext) {
     throw new Error("Wash meter canvas is unavailable.");
   }
+  const baseImage = new Image();
+  let baseReady = false;
+  baseImage.onload = () => {
+    baseReady = true;
+    arcDirty = true;
+    drawArc(shown);
+  };
+  baseImage.src = sourceUrl;
   let arcSize = 0;
   let lastTextAt = 0;
   let shown = 0;
@@ -182,6 +192,12 @@ export function createWashMeter(root: HTMLElement): WashMeter {
     const context = arcContext!;
     context.setTransform(dpr, 0, 0, dpr, 0, 0);
     context.clearRect(0, 0, arcSize, arcSize);
+    if (baseReady) {
+      context.drawImage(baseImage, 0, 0, arcSize, arcSize);
+      if (scaleElement.style.backgroundImage) {
+        scaleElement.style.backgroundImage = "";
+      }
+    }
     const scale = arcSize / 120;
     const start = -Math.PI / 2;
     const end = start + (Math.min(progress, 100) / 100) * Math.PI * 2;

@@ -809,7 +809,7 @@ npm run check               # lint + typecheck + unit + build + audit
   own canvas. Tracker spawn animation moved to `.wm-scale`, so the tracker bbox stays fixed; the
   end-card entrance keeps only an opacity fade (scale removed) so Playwright's click target stays
   stable. Meter pop/spawn scale animations removed (background SVG re-raster risk on CI); only the
-  Canvas2D arc animates. Final Meta 1,801,499 B; Google ZIP 946,373 B; TikTok ZIP 946,490 B.
+  Canvas2D arc animates. Final Meta 1,801,653 B; Google ZIP 946,450 B; TikTok ZIP 946,567 B.
 - 2026-12-02: T8.13 packaging fix: `index.html` entry changed from `/src/main.ts` to
   `./src/main.ts` so the module resolves relative to `index.html`; production build already emitted
   relative `./assets/...`. Dev + build + audit + E2E verified.

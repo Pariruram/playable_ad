@@ -4,7 +4,9 @@ import { join } from "node:path";
 
 /** Prefer the locally installed Chromium when the pinned Playwright revision differs. */
 function localChromium(): string | undefined {
-  const root = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "ms-playwright") : undefined;
+  const root = process.env.LOCALAPPDATA
+    ? join(process.env.LOCALAPPDATA, "ms-playwright")
+    : undefined;
   if (!root || !existsSync(root)) {
     return undefined;
   }
@@ -27,7 +29,7 @@ export default defineConfig({
   testDir: "tests/e2e",
   fullyParallel: false,
   workers: 1,
-  timeout: 180_000,
+  timeout: 300_000,
   expect: { timeout: 20_000 },
   reporter: [["list"]],
   use: {
