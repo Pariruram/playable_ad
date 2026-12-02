@@ -644,3 +644,5 @@ npm run check               # lint + typecheck + unit + build + audit
   **~+11 kB**, but the binding Meta ≤1.8 MiB target passes and **no working code/feature/visual was
   trimmed** (explicit user directive). `app.ts` is 2 lines. T7.4 manual QA, real `CTA_URL`/MRAID,
   Audio Foley and Meta asset optimization remain open/deferred.
+- 2026-12-02: T8.10 follow-up planned: make `WashStage`/`FinaleStage` implement `Stage` and add the
+  missing `CameraDirector` + stage-contract unit tests. No gameplay/visual changes.

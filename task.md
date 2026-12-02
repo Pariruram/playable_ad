@@ -1,50 +1,73 @@
-# Stage 8 / T8.9 — Stage 8 verification
+# Stage 8 / T8.10 — Stage contract conformance + camera/stage tests
 
-Active stage: **8 of 8**  
-Plan: `plan.md` §3.7  
-Previous: T8.8 (`9e1fd58`)  
-Subagent model: **`opencode/seaglass-alpha-free`** (free limit reached; controller implemented)  
+Active stage: **8 of 8 (follow-up)**  
+Plan: `plan.md` §3.7, Definition of Done  
+Previous: T8.9 (`377455e`)  
+Subagent model: **`opencode/seaglass-alpha-free`**  
 Rule: **one task item = one commit**.
+
+## Context
+
+The architecture split is complete, but the plan DoD is not fully met:
+
+- `WashStage` and `FinaleStage` do **not** implement `src/types.ts` `Stage`.
+- There are no unit tests for `CameraDirector` or the stage contract.
+
+This item closes those two gaps without changing gameplay, visuals, timings or the event bus.
 
 ## Checklist
 
-- [x] **T8.9 — Verify and document Stage 8**
-  - Unit tests:
-    - event bus (T8.0) on/once/emit/clear/snapshot/dedupe/throwing listeners;
-    - new `tests/unit/flow-controller.test.ts`: `flow:change`, intro timing/reduced, turn
-      timing/reduced, shine progress + 1830 ms handoff, `isWashing`, dispose.
-  - `npm run check:all`: typecheck, 14 files / 86 tests, lint, `build:all`, `audit:ad` 4/4.
-  - `npm run test:e2e`: production Meta full flow, no network/storage/errors, CTA once.
-  - Size report vs Stage 7 baseline:
-    - JS 776.01 → 787.10 kB (gzip 207.28 → 211.47 kB);
-    - Meta 1,772,764 → 1,783,874 B (≤1.8 MiB);
-    - guard exceeded; **no code/feature/visual trimmed**.
-  - `docs/stage-8-verification.md`: tree, event bus, shader contract, behavior-preservation
-    evidence, commands, size table, known gaps.
-  - `tasks/phase-8.md`: item/commit archive.
-  - README architecture + artifact sizes updated.
-  - `app.ts` 2 lines; `rg` shows wash domain only in stages/routing.
-  - Commit: `docs: record stage 8 architecture`
+- [ ] **T8.10 — Stage conformance + missing tests**
+  - `WashStage` (`src/stages/wash/wash-stage.ts`):
+    - import `Stage`; `interface WashStage extends Stage`.
+    - add `enter(): void` (same effect as `beginIntro`; keep `beginIntro` for the app).
+    - add `exit(): void` (clear intro/stroke/queue/impact/`needsRead`/`edited`; do **not** reset
+      `side`/`baseline`/`display`/`lastScore` — that stays `reset()`).
+    - change `update(dt, now, isWashing?)` so the third arg is optional and defaults to the
+      existing `isWashing` port; keep the exact dab/readback/fx order.
+    - `reset`/`dispose` already exist; no behavior change.
+  - `FinaleStage` (`src/stages/finale/finale-stage.ts`):
+    - import `Stage`; `interface FinaleStage extends Stage`.
+    - add `enter(): void` → `start(performance.now())`; keep `start(time, look?)`.
+    - change `update(now)` → `update(_dt: number, now: number)`; update the single caller
+      `src/app/game-app.ts` to `finale.update(dt, time)`.
+    - `exit`/`reset`/`dispose` already exist; keep the exact end/CTA/restore behavior.
+  - `src/app/game-app.ts`: `wash.update(dt, time)` (2-arg Stage call) and
+    `finale.update(dt, time)`.
+  - Add `tests/unit/camera-director.test.ts` (node env, no DOM):
+    - constructor camera/fov/look;
+    - reduced-motion pose applies instantly and finite;
+    - animated `play("intro")` changes the camera after updates;
+    - `stop()` freezes the camera (update is a no-op);
+    - `setViewport` updates `aspect` and does not jump the stopped pose;
+    - idle orbit moves after time advances;
+    - `dispose()` is safe/idempotent.
+  - Add `tests/unit/stage-contract.test.ts`:
+    - compile-time assignability of `WashStage` and `FinaleStage` to `Stage` (a typed helper
+      invoked with the stage types; no GPU/DOM instantiation);
+    - runtime assertion that the helper accepts the typed value (trivial, documents intent).
+  - Do not touch gameplay values, shaders, audio, ad networks, flow transitions, CSS, assets,
+    package deps. Do not trim features for size.
+  - Acceptance: typecheck/test/lint/build/E2E green; `WashStage`/`FinaleStage` extend `Stage`;
+    no behavior or visual change; size delta reported.
+  - Commit: `refactor(stages): conform to Stage contract`
 
 ## Verification commands
 
 ```bash
-npm run check:all
+npm run typecheck
+npm run test
+npm run lint
+npm run build
 npm run test:e2e
-npm run format:check
 ```
 
-## Results
+## Notes / risks
 
-- `typecheck` PASS, `test` PASS (14 files / 86 tests), `lint` PASS.
-- `build` PASS: dist JS 787.10 kB / gzip 211.47 kB.
-- `build:all` PASS: Meta 1,783,874 B; Google ZIP 940,114 B; TikTok ZIP 940,233 B.
-- `audit:ad` PASS 4/4.
-- `test:e2e` PASS 1 test (~2.1 min).
-- `format:check` PASS.
-
-## Known gaps (unchanged)
-
-- T7.4 manual device/network QA open; no `CTA_URL`; MRAID builds skipped.
-- Audio/Foley postponed; Meta asset optimization deferred.
-- No replay; RU-only; headless SwiftShader E2E.
+- `Stage.update(dt, now)` has two args; making the wash third arg optional is the minimal
+  structural change (integer/boolean types would otherwise fail assignability).
+- `FinaleStage.update` changes from `(now)` to `(dt, now)`; only `game-app.ts` calls it.
+- `enter()` for finale is an adapter for the contract; the app still uses `start(time, look)`
+  because it passes `performance.now()` and `director.look`.
+- Tests must not instantiate WebGL or DOM-dependent stages; keep them type-level for conformance.
+- No per-frame event bus changes.
