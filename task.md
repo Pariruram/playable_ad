@@ -91,6 +91,23 @@ Coverage: `public/models/coupe-atlas.png` (80,682 B) + `coupe-atlas.json` (249 B
     `body` `position` (41 non-finite verts) → ~119 NaN triangles in runtime `atlas.unwrap` → NaN
     `boundingSphere`. Pre-existing; verified empirically (Node/Vitest + renderer source); not silenced.
 
+- [ ] **T4.7 — Fix car damage for interleaved/quantized attributes**
+  - Rewrite `createHero` clean/damaged/restore using `getX/getY/getZ` + `setXYZ`, so it works for both
+    `BufferAttribute` and `InterleavedBufferAttribute`; never write the raw interleaved array.
+  - Add finite-value assertions to `tests/unit/model.test.ts` after `createHero`: body position,
+    normal and `uv1` components finite; no NaN `atlas.unwrap` vertices.
+  - Acceptance: no NaN body vertices; wash flow unchanged; typecheck/test/lint/build.
+  - Commit: `fix(car): restore damage through attribute API`
+
+- [ ] **T4.8 — Merge washer static geometry**
+  - T4.6 measured the washer viewmodel overlay at ~43 draw calls / ~18k triangles.
+  - Merge static meshes inside `gun` by material (same approach as `garage.ts`), preserving `root`,
+    `tilt`, `gun`, nozzle and animated beads. Do not change the look.
+  - Re-measure idle/wash draw calls. Target ≤60. Triangles may stay above 50k; document the measured
+    exception instead of deleting art.
+  - Acceptance: draw calls reduced; full flow smoke; typecheck/test/lint/build.
+  - Commit: `perf(wash): merge washer static geometry`
+
 - [ ] **T4.5 — Stage 4 verification**
   - `docs/stage-4-verification.md`: GLB before/after, JS size, texture sizes, first-frame timing,
     draw calls/triangles, pixel-ratio behavior, full-flow smoke.
