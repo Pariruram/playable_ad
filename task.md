@@ -1,56 +1,77 @@
-# Stage 8 / T8.10 — Stage contract conformance + camera/stage tests
+# Stage 8 / T8.11 — Independent architecture & process review
 
-Active stage: **8 of 8 (follow-up)**  
+Active stage: **8 of 8 (process close-out)**  
 Plan: `plan.md` §3.7, Definition of Done  
-Previous: T8.9 (`377455e`)  
+Previous: T8.10 (`b540d49`, docs `65c9ec2`)  
 Subagent model: **`opencode/seaglass-alpha-free`**  
-Rule: **one task item = one commit**.
+Rule: **read-only review; one docs commit for the report**.
 
 ## Context
 
-The architecture split is complete, but the plan DoD is not fully met:
+The Stage 8 architecture works and the automated suite is green, but the required process was not
+followed end to end:
 
-- `WashStage` and `FinaleStage` do **not** implement `src/types.ts` `Stage`.
-- There are no unit tests for `CameraDirector` or the stage contract.
+- **T8.6 / T8.7**: the Seaglass subagents hit free-usage limits; the controller finished and committed
+  the splits (`5d89c05`, `5a8024d`).
+- **T8.8 / T8.9**: implemented directly by the controller (`9e1fd58`, `377455e`); T8.8 `task.md` was
+  written after implementation.
+- **T8.10**: controller implementation was explicitly approved by the user (`b540d49`).
 
-This item closes those two gaps without changing gameplay, visuals, timings or the event bus.
+Before closing Stage 8, an independent Seaglass review must check that the controller-completed work
+matches the plan and did not silently change behavior, visuals, resources or scope.
+
+## Review scope
+
+Read `plan.md` §3.7, `docs/stage-8-verification.md`, `tasks/phase-8.md`, `task.md`, and the diffs:
+
+- `5d89c05` — washer model/view split (controller-completed)
+- `5a8024d` — wash overlay/particles split (controller-completed)
+- `9e1fd58` — GameApp composition root (controller-implemented)
+- `377455e` — Stage 8 verification docs (controller-implemented)
+- `b540d49` — Stage contract conformance (user-approved controller work)
+- `65c9ec2` — review/follow-up docs
 
 ## Checklist
 
-- [x] **T8.10 — Stage conformance + missing tests**
-  - `WashStage` (`src/stages/wash/wash-stage.ts`):
-    - import `Stage`; `interface WashStage extends Stage`.
-    - add `enter(): void` (same effect as `beginIntro`; keep `beginIntro` for the app).
-    - add `exit(): void` (clear intro/stroke/queue/impact/`needsRead`/`edited`; do **not** reset
-      `side`/`baseline`/`display`/`lastScore` — that stays `reset()`).
-    - change `update(dt, now, isWashing?)` so the third arg is optional and defaults to the
-      existing `isWashing` port; keep the exact dab/readback/fx order.
-    - `reset`/`dispose` already exist; no behavior change.
-  - `FinaleStage` (`src/stages/finale/finale-stage.ts`):
-    - import `Stage`; `interface FinaleStage extends Stage`.
-    - add `enter(): void` → `start(performance.now())`; keep `start(time, look?)`.
-    - change `update(now)` → `update(_dt: number, now: number)`; update the single caller
-      `src/app/game-app.ts` to `finale.update(dt, time)`.
-    - `exit`/`reset`/`dispose` already exist; keep the exact end/CTA/restore behavior.
-  - `src/app/game-app.ts`: `wash.update(dt, time)` (2-arg Stage call) and
-    `finale.update(dt, time)`.
-  - Add `tests/unit/camera-director.test.ts` (node env, no DOM):
-    - constructor camera/fov/look;
-    - reduced-motion pose applies instantly and finite;
-    - animated `play("intro")` changes the camera after updates;
-    - `stop()` freezes the camera (update is a no-op);
-    - `setViewport` updates `aspect` and does not jump the stopped pose;
-    - idle orbit moves after time advances;
-    - `dispose()` is safe/idempotent.
-  - Add `tests/unit/stage-contract.test.ts`:
-    - compile-time assignability of `WashStage` and `FinaleStage` to `Stage` (a typed helper
-      invoked with the stage types; no GPU/DOM instantiation);
-    - runtime assertion that the helper accepts the typed value (trivial, documents intent).
-  - Do not touch gameplay values, shaders, audio, ad networks, flow transitions, CSS, assets,
-    package deps. Do not trim features for size.
-  - Acceptance: typecheck/test/lint/build/E2E green; `WashStage`/`FinaleStage` extend `Stage`;
-    no behavior or visual change; size delta reported.
-  - Commit: `refactor(stages): conform to Stage contract`
+- [ ] **T8.11 — Independent review**
+  - Verify **T8.6** against the washer audit:
+    - `build-washer-model.ts` is pure construction (no scene/camera/renderer/environment);
+    - `washer-view.ts` preserves `place`/`drip`/`hide`/`render`/`state` math exactly;
+    - merge key/order, nozzle anchor, bead pool, materials, `autoClear`/`clearDepth`;
+    - `washers.dispose()` frees owned geometry/material/beads/lights, never `scene.environment`;
+    - no draw-order or visual regression.
+  - Verify **T8.7** against the wash-fx audit:
+    - `wash-overlay-view.ts` preserves exact SVG attributes/paths/hidden/viewBox/glint constants;
+    - `wash-particles.ts` preserves 84-pool, `renderOrder=4`, RNG order, gravity, sizing,
+      `needsUpdate` rule, projection in CSS pixels;
+    - `wash-fx.ts` preserves washer orchestration, `dt` clamp, `emit/shown`, `canWash=false` branch,
+      public `WashFx` and disposal order.
+  - Verify **T8.8** against the pre-split `app.ts`:
+    - `src/app.ts` has no gameplay/DOM/FSM/audio logic (2-line barrel);
+    - `create-app.ts` is composition only; `game-app.ts` frame order matches the old frame;
+    - `flow.ts` preserves intro `470`/reduced `1`, turn `1140`/reduced `460`, shine `640`,
+      `1830` handoff, `progress === 1`;
+    - input `pointerdown/move/up/cancel/blur`, 7 px/64, final point, intro first tap, `endStroke`
+      on half/done, idle Space/Enter, audio unlock;
+    - wiring order: half/done -> endStroke/hose/dispatch/HUD/cue; tune mount -> hero mount + hose;
+      tune done -> `tuneDone` -> `director.stop` -> `finale.start`;
+    - viewport resize/adaptive DPR/wash invalidate; dispose order and full listener removal;
+    - no per-frame bus events; no feature/visual trimming.
+  - Verify **T8.9** claims:
+    - test count, E2E result, size numbers and audit status match the committed tree;
+    - docs do not claim manual device QA, real `CTA_URL` or MRAID passes.
+  - Run, without editing source:
+    - `npm run typecheck`, `npm run test`, `npm run lint`, `npm run build`;
+    - `npm run build:all` + `npm run audit:ad`;
+    - `npm run test:e2e` if the environment allows (~2.1 min).
+  - Write `docs/stage-8-independent-review.md`:
+    - verdict per item: PASS / PASS WITH NOTES / FAIL;
+    - exact file:line evidence for any finding;
+    - severity (blocker / should-fix / note);
+    - explicit statement whether the controller-completed work is acceptable to keep.
+  - Do **not** modify source, stages, tests, assets, package files or existing docs other than the new
+    review report. Do not “fix” findings in this item; report them.
+  - Commit: `docs: add independent stage 8 review`
 
 ## Verification commands
 
@@ -59,15 +80,16 @@ npm run typecheck
 npm run test
 npm run lint
 npm run build
+npm run build:all
+npm run audit:ad
 npm run test:e2e
 ```
 
 ## Notes / risks
 
-- `Stage.update(dt, now)` has two args; making the wash third arg optional is the minimal
-  structural change (integer/boolean types would otherwise fail assignability).
-- `FinaleStage.update` changes from `(now)` to `(dt, now)`; only `game-app.ts` calls it.
-- `enter()` for finale is an adapter for the contract; the app still uses `start(time, look)`
-  because it passes `performance.now()` and `director.look`.
-- Tests must not instantiate WebGL or DOM-dependent stages; keep them type-level for conformance.
-- No per-frame event bus changes.
+- This is a compliance and code-quality review, not a redesign. Do not reopen closed decisions
+  (audio/Foley deferred, Meta optimization deferred, no replay, RU-only).
+- Size may be over the internal +5 KB guard; the rule is **no trimming**, so do not flag the overage
+  as a defect by itself.
+- If a blocker is found, document it and stop; the controller will schedule a separate fix item.
+- Seaglass free-limit failures must be reported, not silently bypassed.

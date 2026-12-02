@@ -651,3 +651,5 @@ npm run check               # lint + typecheck + unit + build + audit
   Added `camera-director` behavior tests + compile-time stage-contract tests: **16 files / 95 tests**.
   Checks + E2E green. Final JS 787.20 kB / gzip 211.52 kB; Meta 1,783,975 B; Google ZIP 940,149 B;
   TikTok ZIP 940,268 B. No behavior/visual change; nothing trimmed.
+- 2026-12-02: T8.11 planned: independent Seaglass review of controller-completed T8.6/T8.7/T8.8 and
+  controller-implemented T8.9 docs, to close the process gap before Stage 8 is declared complete.
