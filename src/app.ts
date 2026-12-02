@@ -16,7 +16,7 @@ import { makeGarage } from "./entities/garage";
 import { createStrokeInput } from "./input/stroke-input";
 import type { ScreenPoint, StrokeInput } from "./input/stroke-input";
 import { createFinale } from "./stages/finale/finale";
-import { createTunePanel } from "./stages/tune/tune-panel";
+import { createTuneStage } from "./stages/tune/tune-stage";
 import { createWashStage } from "./stages/wash/wash-stage";
 import type { WashStage } from "./stages/wash/wash-stage";
 import { createHud } from "./ui/hud";
@@ -217,24 +217,22 @@ export async function createApp(): Promise<App> {
     },
   });
 
-  const tune = createTunePanel(hud.root, {
+  const tune = createTuneStage(hud.root, {
     install: (stage, variant) => hero.install(stage, variant),
-    onStage(stage) {
-      director.play(`tune${stage}` as CameraPose, { reducedMotion: reduced.matches });
-    },
-    onMount(stage) {
-      hero.onMount(stage);
-      audio.hose(false);
-      audio.snd("drop_place", 0.62, 0.95 + stage * 0.038);
-    },
-    onChoose() {
-      audio.snd("ui_click", 0.44);
-    },
-    onFinished() {
-      flow.dispatch("tuneDone");
-      director.stop();
-      finale.start(performance.now(), director.look);
-    },
+  });
+
+  // Tune discrete events: camera, hero mount, flow + finale handoff; audio via `audio:cue`.
+  const offTuneStage = gameBus.on("tune:stage", ({ stage }) => {
+    director.play(`tune${stage}` as CameraPose, { reducedMotion: reduced.matches });
+  });
+  const offTuneMount = gameBus.on("tune:mount", ({ stage }) => {
+    hero.onMount(stage);
+    audio.hose(false);
+  });
+  const offTuneDone = gameBus.on("tune:done", () => {
+    flow.dispatch("tuneDone");
+    director.stop();
+    finale.start(performance.now(), director.look);
   });
 
   function viewport(): [number, number] {
@@ -307,11 +305,11 @@ export async function createApp(): Promise<App> {
       if (time - cleanAt > 1830) {
         hud.setTrackerVisible(false);
         flow.dispatch("shineDone");
-        tune.start();
+        tune.enter();
       }
     }
 
-    tune.update(time);
+    tune.update(dt, time);
 
     const washing = canWash();
     washStage.update(dt, time, washing);
@@ -404,6 +402,9 @@ export async function createApp(): Promise<App> {
       offAudioCue();
       offTurn();
       offMute();
+      offTuneStage();
+      offTuneMount();
+      offTuneDone();
       strokeInputInstance.dispose(); // app disposes input
       washStage.dispose(); // stage disposes dirt/fx/meter/textures
       window.removeEventListener("keydown", onKeyDown);

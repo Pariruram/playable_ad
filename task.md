@@ -16,7 +16,7 @@ discrete events through `gameBus`.
 
 ## Checklist
 
-- [ ] **T8.4 — Extract tune stage and view**
+- [x] **T8.4 — Extract tune stage and view**
   - Create `src/stages/tune/parts.ts`:
     - `CHOICES` (kit/wheels/wing + `ContentKey` labels) moved verbatim.
     - `TUNE_STAGE_COUNT = 3`, `VARIANT_COUNT = 3`, `LIFT = 1.55`,
