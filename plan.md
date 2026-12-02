@@ -625,3 +625,8 @@ npm run check               # lint + typecheck + unit + build + audit
   (once); `TIMING.finale` replaces hard-coded `3.86`; scene/lights/`camera.far` restored on dispose.
   Checks green, E2E full night scene + end card + CTA once. Size: Meta +2,195 B this item
   (1,780,860 B total, still ≤1.8 MB). Cumulative delta reported at T8.9; nothing trimmed.
+- 2026-12-02: T8.6 `5d89c05`: `washer.ts` split into `build-washer-model` (pure geometry/materials/
+  merge/dispose) and `washer-view` (private scene, `place`/`drip`/`hide`/`render`/`state`/`dispose`);
+  `wash-fx` now disposes the washer. E2E full flow green. JS +~2.75 kB this item; cumulative reported
+  at T8.9; nothing trimmed. NOTE: `opencode/seaglass-alpha-free` hit its free limit mid-item; the
+  controller finished and verified the split.
