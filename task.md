@@ -1,50 +1,64 @@
-# Stage 8 / T8.3 — StrokeInput + WashStage
+# Stage 8 / T8.4 — TuneStage + TunePanelView + parts
 
 Active stage: **8 of 8**  
 Plan: `plan.md` §3.7  
-Previous: T8.2 (`416a5df`)  
+Previous: T8.3 (`28d4754`)  
 Subagent model: **`opencode/seaglass-alpha-free`**  
 Rule: **one task item = one commit**.
 
 ## Context
 
-`app.ts` still owns pointer listeners, raycast/queue, `side/baseline/display/lastScore/needsRead/edited/lastRead`,
-`readScore`, `dirt.dab`, `wash.measure`, `meter`, `fx` and 330 ms readback. Move that to
-`StrokeInput` + `WashStage`; keep `app.ts` as flow/composition. Camera is now `CameraDirector`
-(T8.2); event bus is `gameBus` (T8.0).
+`src/stages/tune/tune-panel.ts` (166 lines) mixes DOM view, keyboard input, stage state machine,
+drop animation, install callback and audio/camera callbacks. `app.ts` wires `onStage` (camera),
+`onMount` (hero + audio), `onChoose` (audio) and `onFinished` (flow + finale). Split into
+`tune-stage.ts` (controller), `tune-panel-view.ts` (DOM/keyboard) and `parts.ts` (data), and route
+discrete events through `gameBus`.
 
 ## Checklist
 
-- [x] **T8.3 — Extract stroke input and wash stage**
-  - Create `src/input/stroke-input.ts`:
-    - canvas `pointerdown`, window `pointermove/up/cancel/blur`;
-    - left button, active pointer, `setPointerCapture` try/catch, coalesced events, 7 px subdivision,
-      64 cap, mouse `buttons&1` release, final `pointerup` point before end, no final on cancel;
-    - outputs **screen** points; no game state, no `flow`, no `canWash`;
-    - `dispose()` removes exactly its listeners; `active`/`lastScreen`.
-  - Create `src/stages/wash/wash-stage.ts` + factory:
-    - owns `dirt` (surface-dirt), `view` (view-wash), `fx` (wash-fx), `meter` (wash-meter),
-      queue/`prevHit`/`impact`, `side`, `baseline`, `display`, `lastScore`,
-      `needsRead`, `edited`, `lastRead`, `RADIUS`, `HARDNESS`;
-    - methods: `beginIntro`, `introDone(firstScreen|null, pointerHeld)`, `turnStarted(now)`,
-      `turnEnded(now)`, `strokeStart`, `strokeMove`, `strokeEnd`, `invalidateRead`,
-      `readScore`, `paintView`, `update(dt,now,isWashing)`, `render(renderer)`, `reset`, `dispose`;
-    - preserves: 330 ms cadence, `needsRead` bypass, `ENOUGH 0.9`, `mapWashProgress`,
-      `wash.sweep` before half, `dirt.finish` before done, `meter.set`, `fx.frame`,
-      `fx.celebration`, intro first-tap staging, turn baseline.
-    - emits `wash:progress`, `wash:half`, `wash:done` on `gameBus`; no per-frame bus events.
-  - `app.ts`:
-    - replace pointer listeners with `StrokeInput`;
-    - remove wash math/state/dirt/fx/meter construction and disposal;
-    - keep FSM timers (`introAt`, `turnAt`, `cleanAt`), flow dispatch, HUD turn/tracker, `audio.hose`,
-      `hero.restore`, `tune`/`finale` wiring, lifecycle/quality/debug;
-    - subscribe to `wash:half`/`wash:done` for `flow.dispatch`, HUD, `cleanAt`,
-      `wash:done` audio cue; subscribe `audio:cue` → `audio.snd`;
-    - emit `input:stroke`/`input:tap` on `gameBus` from `StrokeInput`; stage consumes strokes.
-  - Do not touch `src/audio/`; only cue calls via app listener.
-  - Delete now-unused wash code from app; no duplicate listeners/state.
-  - Acceptance: typecheck/test/lint/build/E2E; full flow identical; `rg "dirt\\.dab|wash\\.measure|side|baseline|lastScore|needsRead|edited|queue|rayHit|readScore" src/app.ts` only routing/__ad; size ≤5 KB.
-  - Commit: `refactor(wash): extract wash stage and input`
+- [ ] **T8.4 — Extract tune stage and view**
+  - Create `src/stages/tune/parts.ts`:
+    - `CHOICES` (kit/wheels/wing + `ContentKey` labels) moved verbatim.
+    - `TUNE_STAGE_COUNT = 3`, `VARIANT_COUNT = 3`, `LIFT = 1.55`,
+      `DROP_MS = TIMING.tuneDrop` (690; remove hardcoded `690`),
+      spring constants (`0.77`, `2.3`, `-0.1`, `0.23`), `FLASH_MS = 390`,
+      keyboard helper for `Digit1..Digit3`.
+    - Re-export `partArt` from `src/ui/part-art.ts`; do not move hero model code.
+  - Create `src/stages/tune/tune-panel-view.ts`:
+    - DOM construction (`.ad-tune`, `.ad-tune-counter`, `.ad-tune-title`,
+      `.ad-tune-choices`, `.ad-tune-flash`), `partArt`, `t()`, buttons,
+      `data-variant`, `chosen`, `disabled`, `hidden`.
+    - `window keydown` for `Digit1..Digit3` with `!event.repeat`; remove on dispose.
+    - API: `mount(host)`, `setVisible`, `render(stage, { chosen, disabled })`,
+      `setDisabled`, `flash`, `counter`, `dispose`.
+    - Keep `tune-panel.css` import and exact class names (E2E contract).
+  - Create `src/stages/tune/tune-stage.ts`:
+    - `createTuneStage(host, { install, bus? })` with `Stage`-style `enter`,
+      `update(dt, now)`, `exit`, `reset`, `dispose`, plus `pick(variant)` and `stage` getter.
+    - Owns `stage` 0..3, `animation { part, original, start, lift }`, `enabled`, `done`.
+    - Preserve guards: `enter` no-op if `enabled||done`; `pick` no-op unless
+      `enabled && !done && !animation && variant 0..2`; `install` null aborts.
+    - Preserve 690 ms drop, spring curve, `progress === 1` exact reset, 390 ms flash.
+    - One pick per stage; `stage++`; `tune:done` instead of `tune:stage(3)`.
+    - Emit `tune:stage { stage }`, `tune:pick { stage, variant }`,
+      `tune:mount { stage }`, `tune:done {}` and `audio:cue`
+      (`ui_click` 0.44; `drop_place` 0.62, rate `0.95 + stage * 0.038`).
+    - No DOM, no camera, no hero, no flow, no direct `audio.*`.
+  - Rewire `app.ts`:
+    - `createTunePanel` → `createTuneStage`; `tune.start()` → `enter()`;
+      `tune.update(time)` → `update(dt, time)`; `tune.stage` for `__ad`.
+    - Listen `tune:stage` → `director.play(\`tune${stage}\` as CameraPose, { reducedMotion })`.
+    - Listen `tune:mount` → `hero.onMount(stage)` + `audio.hose(false)`.
+    - Listen `tune:done` → `flow.dispatch("tuneDone")` → `director.stop()` →
+      `finale.start(performance.now(), director.look)` — exact order.
+    - Remove direct tune `audio.snd`; reuse the T8.3 `audio:cue` router.
+    - Delete `tune-panel.ts`; no shim, no duplicate panel.
+  - Do not touch `src/audio/`, `src/entities/car.ts`, camera, finale, ad, FSM, shaders.
+  - Acceptance: typecheck/test/lint/build/E2E; tune 690 ms and 720 ms camera unchanged;
+    CTA once; `rg "createTunePanel|tune-panel"` clean; `rg "audio\\.snd|hero\\.|director\\.|flow\\." src/stages/tune` only none.
+  - Size: report exact JS/Meta delta. **Never remove working code or features to fit a size
+    number.** If it grows past the guard, stop and report the delta and cause.
+  - Commit: `refactor(tune): extract tune stage and view`
 
 ## Verification commands
 
@@ -58,8 +72,10 @@ npm run test:e2e
 
 ## Notes / risks
 
-- Input remains screen-space; `WashStage` owns raycast/local conversion and `impact` for FX.
-- Preserve pointerup final point and intro-first-tap behavior exactly.
-- `fx`/`meter` remain inside WashStage for now; T8.7 splits wash-fx.
-- No per-frame events on the bus; `update` is direct.
-- Stop if wash progress/turn/CTA behavior or visuals change.
+- `TIMING.tuneDrop = 690`, `TIMING.tuneStage = 720`; they run concurrently — keep both.
+- Reduced motion affects camera only; do not gate the drop spring or flash.
+- `hero.install` returns `Group | null`; `hero.onMount` only matters for wheels (stage 1).
+- Keyboard digits coexist with the app's idle `Space/Enter` listener; do not add `preventDefault`.
+- `part` stays parented to the hero; on dispose restore `part.position.y`, do not remove hero parts.
+- E2E waits ~900 ms per tune stage; no selector/class changes.
+- Do not add per-frame bus events.
